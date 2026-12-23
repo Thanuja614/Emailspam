@@ -19,6 +19,8 @@ from app.database import get_db
 from app.schemas.auth import (
     AuthResponse,
     CsrfTokenResponse,
+    PasswordChangeRequest,
+    ProfileUpdateRequest,
     UserLoginRequest,
     UserOut,
     UserRegisterRequest,
@@ -147,3 +149,56 @@ def logout(
 @router.get("/me", response_model=UserOut, summary="Get authenticated user profile")
 def current_profile(ctx: AuthContext = Depends(get_current_auth)) -> UserOut:
     return UserOut.model_validate(ctx.user)
+
+
+@router.patch(
+    "/me",
+    response_model=UserOut,
+    dependencies=[Depends(verify_api_csrf)],
+    summary="Update authenticated user profile metadata",
+)
+def update_profile(
+    payload: ProfileUpdateRequest,
+    request: Request,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> UserOut:
+    updated = AuthService.update_profile(
+        db,
+        ctx.user,
+        payload,
+        ip_address=get_client_ip(request),
+    )
+    return UserOut.model_validate(updated)
+
+
+@router.post(
+    "/change-password",
+    response_model=AuthResponse,
+    dependencies=[Depends(verify_api_csrf), Depends(enforce_auth_rate_limit)],
+    summary="Rotate account password and refresh signed session cookie",
+)
+def change_password(
+    payload: PasswordChangeRequest,
+    request: Request,
+    response: Response,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    session_mgr: SessionManager = Depends(get_session_manager),
+) -> AuthResponse:
+    updated = AuthService.change_password(
+        db,
+        ctx.user,
+        payload,
+        ip_address=get_client_ip(request),
+    )
+    # Issue fresh session nonce & CSRF token after credential rotation.
+    token, new_nonce = session_mgr.create_session_token(updated.id, updated.role)
+    set_session_cookie(response, settings=settings, token=token)
+    new_csrf = session_mgr.generate_csrf_token(new_nonce)
+    return AuthResponse(
+        message="Password changed and session rotated successfully.",
+        user=UserOut.model_validate(updated),
+        csrf_token=new_csrf,
+    )

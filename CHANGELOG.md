@@ -5,6 +5,7 @@ All notable changes to the **Intelligent Email Spam and Phishing Detection Syste
 ## [1.1.0] - 2026-12-23
 
 ### Added
+- **Self-Service Account Profile & Password Rotation**: `/profile` page, `PATCH /api/v1/auth/me`, and `POST /api/v1/auth/change-password` with Argon2id verification, reuse prevention, session nonce rotation, and security audit trail.
 - **GitHub Actions CI**: `.github/workflows/ci.yml` executing `pytest -v` and LOC/comment checks across Python 3.11 and 3.13.
 - **Database Migrations**: Alembic migration setup (`alembic.ini`, `alembic/env.py`, `0001_initial_schema`) supporting SQLite batch mode and PostgreSQL.
 - **Batch `.eml` Scanning**: `POST /api/v1/analysis/batch` endpoint and multi-file UI upload table supporting up to 10 `.eml` files with per-file fault isolation.

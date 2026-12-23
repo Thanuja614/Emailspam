@@ -70,3 +70,20 @@ class AuthResponse(BaseModel):
 
 class CsrfTokenResponse(BaseModel):
     csrf_token: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    """Self-service profile metadata update payload."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    full_name: str = Field(min_length=2, max_length=120)
+
+
+class PasswordChangeRequest(BaseModel):
+    """Self-service password rotation request requiring current password verification."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)

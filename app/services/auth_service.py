@@ -10,7 +10,12 @@ from sqlalchemy.orm import Session
 from app.exceptions import AuthenticationError, ConflictError, ESPDException
 from app.models.system import AuditLog
 from app.models.user import User
-from app.schemas.auth import UserLoginRequest, UserRegisterRequest
+from app.schemas.auth import (
+    PasswordChangeRequest,
+    ProfileUpdateRequest,
+    UserLoginRequest,
+    UserRegisterRequest,
+)
 from app.security.password import (
     hash_password,
     needs_rehash,
@@ -224,3 +229,91 @@ class AuthService:
         db.commit()
         db.refresh(user)
         return user
+
+    @staticmethod
+    def update_profile(
+        db: Session,
+        user: User,
+        payload: ProfileUpdateRequest,
+        *,
+        ip_address: str = "unknown",
+    ) -> User:
+        """Update authenticated user's full display name and record an audit event."""
+        user.full_name = payload.full_name
+        record_audit_event(
+            db,
+            action="PROFILE_UPDATED",
+            actor_username=user.username,
+            user_id=user.id,
+            resource_type="user",
+            resource_id=str(user.id),
+            ip_address=ip_address,
+            status="success",
+            details="Updated account profile full_name.",
+        )
+        db.commit()
+        db.refresh(user)
+        return user
+
+    @staticmethod
+    def change_password(
+        db: Session,
+        user: User,
+        payload: PasswordChangeRequest,
+        *,
+        ip_address: str = "unknown",
+    ) -> User:
+        """Verify current password, enforce password policy, prevent reuse, and rotate hash."""
+        if not verify_password(user.password_hash, payload.current_password):
+            record_audit_event(
+                db,
+                action="PASSWORD_CHANGE_FAILED",
+                actor_username=user.username,
+                user_id=user.id,
+                resource_type="auth",
+                resource_id=str(user.id),
+                ip_address=ip_address,
+                status="failure",
+                details="Current password verification failed.",
+            )
+            db.commit()
+            raise AuthenticationError("Current password is incorrect.")
+
+        if payload.current_password == payload.new_password:
+            raise ESPDException(
+                "New password must differ from your current password.",
+                status_code=422,
+                error_code="password_reuse",
+            )
+
+        pw_errors = validate_password_strength(payload.new_password)
+        if pw_errors:
+            raise ESPDException(" ".join(pw_errors), status_code=422, error_code="weak_password")
+
+        user.password_hash = hash_password(payload.new_password)
+        record_audit_event(
+            db,
+            action="PASSWORD_CHANGED",
+            actor_username=user.username,
+            user_id=user.id,
+            resource_type="auth",
+            resource_id=str(user.id),
+            ip_address=ip_address,
+            status="success",
+            details="User rotated account password and session nonce.",
+        )
+        db.commit()
+        db.refresh(user)
+        return user
+
+    @staticmethod
+    def get_user_audit_logs(db: Session, user_id: int, limit: int = 15) -> list[AuditLog]:
+        """Fetch recent security audit events scoped to the given user."""
+        return list(
+            db.scalars(
+                select(AuditLog)
+                .where(AuditLog.user_id == user_id)
+                .order_by(AuditLog.created_at.desc(), AuditLog.id.desc())
+                .limit(limit)
+            ).all()
+        )

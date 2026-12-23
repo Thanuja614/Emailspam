@@ -22,7 +22,12 @@ from app.api.deps import (
 from app.config import Settings, get_settings
 from app.database import get_db
 from app.exceptions import ESPDException
-from app.schemas.auth import UserLoginRequest, UserRegisterRequest
+from app.schemas.auth import (
+    PasswordChangeRequest,
+    ProfileUpdateRequest,
+    UserLoginRequest,
+    UserRegisterRequest,
+)
 from app.schemas.contact import ContactInquiryCreateRequest
 from app.schemas.report import ReportFilterParams
 from app.security.session import SessionManager
@@ -575,3 +580,184 @@ def contact_submit(
         extra={"success_message": "Your inquiry has been logged safely for security team review."},
     )
     return templates.TemplateResponse(request, "contact.html", context, status_code=201)
+
+
+@router.get("/profile", response_class=HTMLResponse)
+def profile_page(
+    request: Request,
+    ctx: AuthContext | None = Depends(get_optional_auth),
+    session_mgr: SessionManager = Depends(get_session_manager),
+    db: Session = Depends(get_db),
+) -> Any:
+    if ctx is None:
+        return _redirect_login("/profile")
+    audit_logs = AuthService.get_user_audit_logs(db, ctx.user.id)
+    context = _base_context(
+        request,
+        ctx=ctx,
+        session_mgr=session_mgr,
+        active_page="profile",
+        page_title="Account Profile & Security — SentinelMail",
+        extra={"audit_logs": audit_logs},
+    )
+    return templates.TemplateResponse(request, "profile.html", context)
+
+
+@router.post("/profile/update", response_class=HTMLResponse)
+def profile_update_submit(
+    request: Request,
+    full_name: str = Form(...),
+    csrf_token: str = Form(...),
+    ctx: AuthContext | None = Depends(get_optional_auth),
+    session_mgr: SessionManager = Depends(get_session_manager),
+    db: Session = Depends(get_db),
+) -> Any:
+    if ctx is None:
+        return _redirect_login("/profile")
+    if not session_mgr.verify_csrf_token(csrf_token, session_nonce=ctx.session.nonce):
+        audit_logs = AuthService.get_user_audit_logs(db, ctx.user.id)
+        return templates.TemplateResponse(
+            request,
+            "profile.html",
+            _base_context(
+                request,
+                ctx=ctx,
+                session_mgr=session_mgr,
+                active_page="profile",
+                page_title="Account Profile & Security — SentinelMail",
+                extra={"audit_logs": audit_logs, "error_message": "Invalid or expired CSRF token."},
+            ),
+            status_code=403,
+        )
+
+    try:
+        updated_user = AuthService.update_profile(
+            db,
+            ctx.user,
+            ProfileUpdateRequest(full_name=full_name),
+            ip_address=get_client_ip(request),
+        )
+        refreshed_ctx = AuthContext(user=updated_user, session=ctx.session)
+        audit_logs = AuthService.get_user_audit_logs(db, updated_user.id)
+        return templates.TemplateResponse(
+            request,
+            "profile.html",
+            _base_context(
+                request,
+                ctx=refreshed_ctx,
+                session_mgr=session_mgr,
+                active_page="profile",
+                page_title="Account Profile & Security — SentinelMail",
+                extra={"audit_logs": audit_logs, "success_message": "Profile details updated."},
+            ),
+        )
+    except ValidationError as exc:
+        audit_logs = AuthService.get_user_audit_logs(db, ctx.user.id)
+        err_msg = "; ".join(err.get("msg", "Invalid field") for err in exc.errors())
+        return templates.TemplateResponse(
+            request,
+            "profile.html",
+            _base_context(
+                request,
+                ctx=ctx,
+                session_mgr=session_mgr,
+                active_page="profile",
+                page_title="Account Profile & Security — SentinelMail",
+                extra={"audit_logs": audit_logs, "error_message": err_msg},
+            ),
+            status_code=422,
+        )
+
+
+@router.post("/profile/password", response_class=HTMLResponse, dependencies=[Depends(enforce_auth_rate_limit)])
+def profile_password_submit(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_new_password: str = Form(...),
+    csrf_token: str = Form(...),
+    ctx: AuthContext | None = Depends(get_optional_auth),
+    settings: Settings = Depends(get_settings),
+    session_mgr: SessionManager = Depends(get_session_manager),
+    db: Session = Depends(get_db),
+) -> Any:
+    if ctx is None:
+        return _redirect_login("/profile")
+    audit_logs = AuthService.get_user_audit_logs(db, ctx.user.id)
+
+    if not session_mgr.verify_csrf_token(csrf_token, session_nonce=ctx.session.nonce):
+        return templates.TemplateResponse(
+            request,
+            "profile.html",
+            _base_context(
+                request,
+                ctx=ctx,
+                session_mgr=session_mgr,
+                active_page="profile",
+                page_title="Account Profile & Security — SentinelMail",
+                extra={"audit_logs": audit_logs, "error_message": "Invalid or expired CSRF token."},
+            ),
+            status_code=403,
+        )
+
+    if new_password != confirm_new_password:
+        return templates.TemplateResponse(
+            request,
+            "profile.html",
+            _base_context(
+                request,
+                ctx=ctx,
+                session_mgr=session_mgr,
+                active_page="profile",
+                page_title="Account Profile & Security — SentinelMail",
+                extra={"audit_logs": audit_logs, "error_message": "New passwords do not match."},
+            ),
+            status_code=422,
+        )
+
+    try:
+        updated_user = AuthService.change_password(
+            db,
+            ctx.user,
+            PasswordChangeRequest(current_password=current_password, new_password=new_password),
+            ip_address=get_client_ip(request),
+        )
+    except (ValidationError, ESPDException) as exc:
+        msg = exc.message if isinstance(exc, ESPDException) else "Password does not meet security policy."
+        code = exc.status_code if isinstance(exc, ESPDException) else 422
+        audit_logs = AuthService.get_user_audit_logs(db, ctx.user.id)
+        return templates.TemplateResponse(
+            request,
+            "profile.html",
+            _base_context(
+                request,
+                ctx=ctx,
+                session_mgr=session_mgr,
+                active_page="profile",
+                page_title="Account Profile & Security — SentinelMail",
+                extra={"audit_logs": audit_logs, "error_message": msg},
+            ),
+            status_code=code,
+        )
+
+    new_token, new_nonce = session_mgr.create_session_token(updated_user.id, updated_user.role)
+    from app.security.session import SessionPayload
+    rotated_ctx = AuthContext(
+        user=updated_user,
+        session=SessionPayload(user_id=updated_user.id, role=updated_user.role, nonce=new_nonce),
+    )
+    audit_logs = AuthService.get_user_audit_logs(db, updated_user.id)
+    response = templates.TemplateResponse(
+        request,
+        "profile.html",
+        _base_context(
+            request,
+            ctx=rotated_ctx,
+            session_mgr=session_mgr,
+            active_page="profile",
+            page_title="Account Profile & Security — SentinelMail",
+            extra={"audit_logs": audit_logs, "success_message": "Password changed and session rotated."},
+        ),
+    )
+    set_session_cookie(response, settings=settings, token=new_token)
+    return response
