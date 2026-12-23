@@ -46,17 +46,17 @@
     <div class="col-lg-5">
         <div class="soc-card p-4 h-100 d-flex flex-column justify-content-between">
             <div>
-                <h6 class="fw-semibold mb-3"><i class="bi bi-file-earmark-arrow-up me-2 text-info"></i>Upload <span class="mono-code">.eml</span> File</h6>
+                <h6 class="fw-semibold mb-3"><i class="bi bi-file-earmark-arrow-up me-2 text-info"></i>Upload <span class="mono-code">.eml</span> File(s)</h6>
                 <form id="emlUploadForm">
                     <div id="emlDropzone" class="eml-dropzone mb-3">
                         <i class="bi bi-cloud-upload fs-1 text-info d-block mb-2"></i>
-                        <div class="fw-semibold">Drop .eml file here or click to browse</div>
-                        <small class="text-muted-custom d-block mt-1">Max {{ max_upload_mb }} MB • Binary magic-byte & MIME-depth protected</small>
+                        <div class="fw-semibold">Drop 1 to 10 .eml files here or click to browse</div>
+                        <small class="text-muted-custom d-block mt-1">Max {{ max_upload_mb }} MB each • Binary magic-byte & MIME-depth protected</small>
                         <div id="selectedEmlName" class="small text-info mt-2 fw-semibold"></div>
-                        <input id="emlFileInput" type="file" accept=".eml" class="d-none">
+                        <input id="emlFileInput" type="file" accept=".eml" multiple class="d-none">
                     </div>
                     <button type="submit" class="btn btn-outline-info w-100 fw-semibold js-analyze-submit">
-                        <i class="bi bi-cpu me-1"></i> Parse & Scan .eml File
+                        <i class="bi bi-cpu me-1"></i> Parse & Scan .eml Upload(s)
                     </button>
                 </form>
             </div>
@@ -130,6 +130,32 @@
         <a id="resFullReportLink" href="/reports" class="btn btn-info text-dark fw-semibold btn-sm">Open Full Forensic Report</a>
         <a id="resPhishDeepLink" href="/phishing-analysis" class="btn btn-outline-secondary btn-sm">Phishing & URL Deep Dive</a>
         <a id="resSpamDeepLink" href="/spam-results" class="btn btn-outline-secondary btn-sm">Spam ML Explanation</a>
+    </div>
+</div>
+
+<!-- Batch .eml Scan Summary Table -->
+<div id="batchResultPanel" class="soc-card p-4 d-none mt-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1">Batch Scan Results</h5>
+            <div id="batchSummaryStats" class="small text-muted-custom"></div>
+        </div>
+        <a href="/history" class="btn btn-outline-info btn-sm">View Full History</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Filename</th>
+                    <th>Status</th>
+                    <th>ML Verdict</th>
+                    <th>Score</th>
+                    <th>Risk Level</th>
+                    <th class="text-end">Report</th>
+                </tr>
+            </thead>
+            <tbody id="batchResultsBody"></tbody>
+        </table>
     </div>
 </div>
 {% endblock %}

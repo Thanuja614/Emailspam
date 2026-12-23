@@ -84,6 +84,66 @@
         panel.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
+    function renderBatchPanel(batchData) {
+        const panel = document.getElementById("batchResultPanel");
+        const stats = document.getElementById("batchSummaryStats");
+        const tbody = document.getElementById("batchResultsBody");
+        if (!panel || !stats || !tbody) return;
+
+        panel.classList.remove("d-none");
+        stats.textContent = `Submitted: ${batchData.total_submitted} | Succeeded: ${batchData.succeeded} | Failed: ${batchData.failed} | High Risk: ${batchData.high_risk_count}`;
+        tbody.innerHTML = "";
+
+        let firstOk = null;
+        batchData.items.forEach((item) => {
+            const tr = document.createElement("tr");
+            const tdName = document.createElement("td");
+            tdName.className = "mono-code small";
+            tdName.textContent = item.filename;
+
+            const tdStatus = document.createElement("td");
+            const stBadge = document.createElement("span");
+            stBadge.className = item.status === "ok" ? "badge badge-risk-safe" : "badge badge-risk-high";
+            stBadge.textContent = item.status.toUpperCase();
+            tdStatus.appendChild(stBadge);
+
+            const tdMl = document.createElement("td");
+            const tdScore = document.createElement("td");
+            const tdRisk = document.createElement("td");
+            const tdLink = document.createElement("td");
+            tdLink.className = "text-end";
+
+            if (item.status === "ok" && item.analysis) {
+                if (!firstOk) firstOk = item.analysis;
+                tdMl.textContent = `${item.analysis.ml_prediction.toUpperCase()} (${(item.analysis.ml_spam_probability * 100).toFixed(0)}%)`;
+                tdScore.textContent = `${item.analysis.composite_risk_score.toFixed(1)}/100`;
+                const rBadge = document.createElement("span");
+                rBadge.className = "badge " + window.SentinelAPI.riskBadgeClass(item.analysis.risk_level);
+                rBadge.textContent = item.analysis.risk_level;
+                tdRisk.appendChild(rBadge);
+
+                const link = document.createElement("a");
+                link.href = `/reports?analysis_uuid=${encodeURIComponent(item.analysis.analysis_uuid)}`;
+                link.className = "btn btn-outline-info btn-sm py-0 px-2";
+                link.textContent = "Inspect";
+                tdLink.appendChild(link);
+            } else {
+                tdMl.textContent = "N/A";
+                tdScore.textContent = "-";
+                tdRisk.textContent = item.error || "Rejected";
+                tdRisk.className = "small text-danger";
+            }
+
+            tr.append(tdName, tdStatus, tdMl, tdScore, tdRisk, tdLink);
+            tbody.appendChild(tr);
+        });
+
+        if (firstOk) {
+            renderResultCard(firstOk);
+        }
+        panel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     document.addEventListener("DOMContentLoaded", function () {
         const textForm = document.getElementById("rawEmailForm");
         const emlForm = document.getElementById("emlUploadForm");
@@ -131,6 +191,15 @@
             });
         }
 
+        function updateSelectedLabel() {
+            if (!fileInput.files || fileInput.files.length === 0) return;
+            if (fileInput.files.length === 1) {
+                fileNameLabel.textContent = `Selected: ${fileInput.files[0].name}`;
+            } else {
+                fileNameLabel.textContent = `Selected ${fileInput.files.length} .eml files for batch scan`;
+            }
+        }
+
         if (dropzone && fileInput) {
             dropzone.addEventListener("click", () => fileInput.click());
             dropzone.addEventListener("dragover", (e) => {
@@ -143,34 +212,51 @@
                 dropzone.classList.remove("dragover");
                 if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
                     fileInput.files = e.dataTransfer.files;
-                    fileNameLabel.textContent = `Selected: ${e.dataTransfer.files[0].name}`;
+                    updateSelectedLabel();
                 }
             });
-            fileInput.addEventListener("change", () => {
-                if (fileInput.files.length > 0) {
-                    fileNameLabel.textContent = `Selected: ${fileInput.files[0].name}`;
-                }
-            });
+            fileInput.addEventListener("change", updateSelectedLabel);
         }
 
         if (emlForm && fileInput) {
             emlForm.addEventListener("submit", async function (e) {
                 e.preventDefault();
                 if (!fileInput.files || fileInput.files.length === 0) {
-                    window.SentinelAPI.showToast("Please select a .eml file before uploading.", "warning");
+                    window.SentinelAPI.showToast("Please select one or more .eml files before uploading.", "warning");
                     return;
                 }
+                if (fileInput.files.length > 10) {
+                    window.SentinelAPI.showToast("Maximum 10 .eml files are allowed per batch.", "warning");
+                    return;
+                }
+
                 const formData = new FormData();
-                formData.append("file", fileInput.files[0]);
+                const isBatch = fileInput.files.length > 1;
+                if (isBatch) {
+                    Array.from(fileInput.files).forEach((f) => formData.append("files", f));
+                } else {
+                    formData.append("file", fileInput.files[0]);
+                }
 
                 setLoading(true);
                 try {
-                    const data = await window.SentinelAPI.request("/api/v1/analysis/eml", {
-                        method: "POST",
-                        body: formData,
-                    });
-                    renderResultCard(data);
-                    window.SentinelAPI.showToast(".eml message parsed and analyzed successfully.", "success");
+                    if (isBatch) {
+                        const batchData = await window.SentinelAPI.request("/api/v1/analysis/batch", {
+                            method: "POST",
+                            body: formData,
+                        });
+                        renderBatchPanel(batchData);
+                        window.SentinelAPI.showToast(`Batch complete: ${batchData.succeeded}/${batchData.total_submitted} files analyzed.`, "success");
+                    } else {
+                        const batchPanel = document.getElementById("batchResultPanel");
+                        if (batchPanel) batchPanel.classList.add("d-none");
+                        const data = await window.SentinelAPI.request("/api/v1/analysis/eml", {
+                            method: "POST",
+                            body: formData,
+                        });
+                        renderResultCard(data);
+                        window.SentinelAPI.showToast(".eml message parsed and analyzed successfully.", "success");
+                    }
                 } catch (err) {
                     window.SentinelAPI.showToast(err.message, "error");
                 } finally {
