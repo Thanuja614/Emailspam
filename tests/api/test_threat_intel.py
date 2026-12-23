@@ -72,9 +72,24 @@ def test_ioc_feed_stix_bundle_and_ownership_isolation(client) -> None:
     assert any("[ipv4-addr:value = '198.51.100.7']" == p for p in patterns)
     assert any("SHA-256" in p for p in patterns)
 
+    pb_resp = client.get(f"/api/v1/threat-intel/{analysis_uuid}/playbook")
+    assert pb_resp.status_code == 200
+    pb_data = pb_resp.json()
+    assert pb_data["requires_escalation"] is True
+    assert pb_data["severity_band"] == "critical"
+    assert len(pb_data["steps"]) >= 3
+
+    yara_resp = client.get(f"/api/v1/threat-intel/{analysis_uuid}/yara")
+    assert yara_resp.status_code == 200
+    assert ".yar" in yara_resp.headers["content-disposition"]
+    assert yara_resp.text.startswith("rule SentinelMail_EmailThreat_")
+    assert "security_patch.pdf.exe" in yara_resp.text
+
     # Logout and register a second user; verify strict ownership boundary
     client.post("/api/v1/auth/logout", headers=owner_headers)
     create_and_login_user(client, username="other_analyst", email="other_analyst@example.com")
     assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/iocs").status_code == 403
     assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/stix").status_code == 403
+    assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/playbook").status_code == 403
+    assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/yara").status_code == 403
     assert client.get("/api/v1/threat-intel/nonexistent-uuid/iocs").status_code == 404
