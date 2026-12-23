@@ -85,3 +85,41 @@ def test_dashboard_reports_csv_injection_and_contact_api(client: TestClient) -> 
     )
     assert contact.status_code == 201
     assert contact.json()["status"] == "open"
+
+
+def test_reports_digest_user_scoping_and_domain_breakdown(client: TestClient) -> None:
+    """Verify /api/v1/reports/digest aggregates sender domains and stays isolated per user."""
+    user_a_headers = create_and_login_user(client, username="digest_a", email="digest_a@example.com")
+
+    for idx in range(2):
+        resp = client.post(
+            "/api/v1/analysis/text",
+            headers=user_a_headers,
+            json={
+                "sender": "alerts@phish-corp.example",
+                "subject": f"Urgent password verification {idx}",
+                "raw_email": (
+                    "Your account will be suspended within 24 hours. "
+                    "Verify your password immediately at http://198.51.100.2/login."
+                ),
+            },
+        )
+        assert resp.status_code == 201
+
+    digest_a = client.get("/api/v1/reports/digest", params={"days": 30})
+    assert digest_a.status_code == 200
+    body_a = digest_a.json()
+    assert body_a["days"] == 30
+    assert body_a["total_analyzed"] == 2
+    assert body_a["average_risk_score"] > 0.0
+    assert body_a["top_sender_domains"][0]["sender_domain"] == "phish-corp.example"
+    assert body_a["top_sender_domains"][0]["email_count"] == 2
+    assert "credential_harvesting" in body_a["top_threat_categories"]
+
+    # Switch to a second user; digest must not leak User A's records
+    client.post("/api/v1/auth/logout", headers=user_a_headers)
+    create_and_login_user(client, username="digest_b", email="digest_b@example.com")
+    digest_b = client.get("/api/v1/reports/digest", params={"days": 30})
+    assert digest_b.status_code == 200
+    assert digest_b.json()["total_analyzed"] == 0
+    assert digest_b.json()["top_sender_domains"] == []
