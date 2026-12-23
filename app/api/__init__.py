@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.admin import router as admin_router
 from app.api.analysis import router as analysis_router
+from app.api.analyzers import router as analyzers_router
 from app.api.auth import router as auth_router
 from app.api.contact import router as contact_router
 from app.api.dashboard import router as dashboard_router
@@ -22,6 +23,7 @@ api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(reports_router)
 api_v1_router.include_router(threat_intel_router)
 api_v1_router.include_router(forensics_router)
+api_v1_router.include_router(analyzers_router)
 api_v1_router.include_router(ml_router)
 api_v1_router.include_router(admin_router)
 api_v1_router.include_router(contact_router)
