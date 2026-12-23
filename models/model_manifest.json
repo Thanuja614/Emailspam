@@ -1,0 +1,99 @@
+{
+  "active_algorithm": "logistic_regression",
+  "updated_at": "2026-12-23T06:56:51.708347+00:00",
+  "models": [
+    {
+      "algorithm_name": "naive_bayes",
+      "display_name": "Multinomial Naive Bayes (TF-IDF + Lexical)",
+      "version_tag": "v1.0.0",
+      "artifact_filename": "spam_naive_bayes.joblib",
+      "artifact_sha256": "2883183ecf7d24dde6b687ca48d324af7b63dec0b4182cba06795c843758bfac",
+      "accuracy": 0.9565,
+      "precision_score": 0.954,
+      "recall_score": 0.9125,
+      "f1_score": 0.9328,
+      "roc_auc": 0.9898,
+      "confusion_matrix": [
+        [
+          3558,
+          79
+        ],
+        [
+          157,
+          1637
+        ]
+      ],
+      "dataset_sources": [
+        "apache_spamassassin",
+        "open_phishing_email_cc_by_sa_4",
+        "uci_sms_spam_cc_by_4"
+      ],
+      "train_samples": 21720,
+      "test_samples": 5431,
+      "is_active": false,
+      "trained_at": "2026-12-23T06:56:51.708347+00:00"
+    },
+    {
+      "algorithm_name": "logistic_regression",
+      "display_name": "Logistic Regression (Balanced L2)",
+      "version_tag": "v1.0.0",
+      "artifact_filename": "spam_logistic_regression.joblib",
+      "artifact_sha256": "a42b5ecddb6057eaef157ab5260243be2222ab4097a9fa282957a265db55630d",
+      "accuracy": 0.974,
+      "precision_score": 0.9569,
+      "recall_score": 0.9649,
+      "f1_score": 0.9609,
+      "roc_auc": 0.9955,
+      "confusion_matrix": [
+        [
+          3559,
+          78
+        ],
+        [
+          63,
+          1731
+        ]
+      ],
+      "dataset_sources": [
+        "apache_spamassassin",
+        "open_phishing_email_cc_by_sa_4",
+        "uci_sms_spam_cc_by_4"
+      ],
+      "train_samples": 21720,
+      "test_samples": 5431,
+      "is_active": true,
+      "trained_at": "2026-12-23T06:56:51.708347+00:00"
+    },
+    {
+      "algorithm_name": "random_forest",
+      "display_name": "Random Forest Classifier (120 Trees)",
+      "version_tag": "v1.0.0",
+      "artifact_filename": "spam_random_forest.joblib",
+      "artifact_sha256": "d24e90f0ef08058adbb7d055f4818d4fc9a27cb90f7cf81534587a8400b0eaa7",
+      "accuracy": 0.9593,
+      "precision_score": 0.9707,
+      "recall_score": 0.9041,
+      "f1_score": 0.9362,
+      "roc_auc": 0.9924,
+      "confusion_matrix": [
+        [
+          3588,
+          49
+        ],
+        [
+          172,
+          1622
+        ]
+      ],
+      "dataset_sources": [
+        "apache_spamassassin",
+        "open_phishing_email_cc_by_sa_4",
+        "uci_sms_spam_cc_by_4"
+      ],
+      "train_samples": 21720,
+      "test_samples": 5431,
+      "is_active": false,
+      "trained_at": "2026-12-23T06:56:51.708347+00:00"
+    }
+  ]
+}

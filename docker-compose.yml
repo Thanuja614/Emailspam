@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-espd_db}
+      POSTGRES_USER: ${POSTGRES_USER:-espd_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_strong_db_pass}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-espd_user} -d ${POSTGRES_DB:-espd_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DEBUG: "false"
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY before running production compose}
+      CSRF_SECRET_KEY: ${CSRF_SECRET_KEY:?Set CSRF_SECRET_KEY before running production compose}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-espd_user}:${POSTGRES_PASSWORD:-change_me_strong_db_pass}@postgres:5432/${POSTGRES_DB:-espd_db}
+    volumes:
+      - ./models:/app/models
+
+volumes:
+  pgdata:
