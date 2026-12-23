@@ -11,8 +11,11 @@ Interactive OpenAPI/Swagger documentation is served dynamically at `/docs` and `
 
 ## Endpoint Reference
 
-### 1. Health & Readiness
+### 1. Health, Probes & Observability (`/api/v1/health`)
 - `GET /api/v1/health` — Returns application status (`healthy` / `degraded`), version, database dialect and ping check, active ML algorithm, `ml_model_loaded`, and uptime seconds.
+- `GET /api/v1/health/live` — Lightweight Kubernetes process liveness probe returning `status="alive"` without external I/O dependencies.
+- `GET /api/v1/health/ready` — Kubernetes readiness probe checking live database connectivity and returning HTTP `503 Service Unavailable` when the database ping fails.
+- `GET /api/v1/health/metrics` — Exposes non-PII operational telemetry (`espd_db_up`, `espd_ml_model_loaded`, `espd_users_total`, `espd_analyses_total`, `espd_analyses_high_risk_total`, `espd_avg_processing_ms`) in Prometheus `0.0.4` text format.
 
 ### 2. Authentication (`/api/v1/auth`)
 - `GET /api/v1/auth/csrf` — Returns `{ "csrf_token": "..." }` bound to the caller's session nonce.
