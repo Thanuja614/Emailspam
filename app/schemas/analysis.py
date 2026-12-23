@@ -137,3 +137,39 @@ class BatchEmlAnalyzeResponse(BaseModel):
     high_risk_count: int
     items: list[BatchEmlResultItemOut]
 
+
+class HeaderForensicsRequest(BaseModel):
+    """Raw RFC 5322 header block submitted for SMTP relay hop and auth inspection."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    raw_headers: str = Field(min_length=5, max_length=100_000)
+
+
+class ReceivedHopOut(BaseModel):
+    hop_index: int
+    from_host: str
+    by_host: str
+    with_protocol: str
+    ip_addresses: list[str]
+    is_private_or_loopback: bool
+    timestamp_raw: str
+    raw_summary: str
+
+
+class HeaderForensicsResponse(BaseModel):
+    sender_name: str
+    sender_email: str
+    sender_domain: str
+    reply_to_email: str
+    return_path_email: str
+    subject: str
+    message_id: str
+    auth_spf: str
+    auth_dkim: str
+    auth_dmarc: str
+    reply_to_mismatch: bool
+    return_path_mismatch: bool
+    hops: list[ReceivedHopOut]
+
+

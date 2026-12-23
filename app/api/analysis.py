@@ -19,11 +19,15 @@ from app.schemas.analysis import (
     BatchEmlAnalyzeResponse,
     BatchEmlResultItemOut,
     EmailAnalysisDetailOut,
+    HeaderForensicsRequest,
+    HeaderForensicsResponse,
     RawEmailAnalyzeRequest,
+    ReceivedHopOut,
 )
 from app.security.sanitizer import sanitize_filename
 from app.security.upload_guard import validate_eml_upload
 from app.services.analysis_orchestrator import AnalysisOrchestrator
+from app.services.email_parser import EmailParserService
 from app.services.report_service import ReportService
 from app.services.risk_scorer import RISK_HIGH
 
@@ -158,6 +162,48 @@ async def analyze_eml_batch(
         failed=failed,
         high_risk_count=high_risk_count,
         items=items,
+    )
+
+
+@router.post(
+    "/headers",
+    response_model=HeaderForensicsResponse,
+    dependencies=[Depends(verify_api_csrf), Depends(enforce_analysis_rate_limit)],
+    summary="Inspect raw RFC 5322 headers for SMTP relay hops, alignment, and auth outcomes",
+)
+def inspect_email_headers(
+    payload: HeaderForensicsRequest,
+    _ctx: AuthContext = Depends(get_current_auth),
+    settings: Settings = Depends(get_settings),
+) -> HeaderForensicsResponse:
+    parser = EmailParserService(max_mime_parts=settings.MAX_MIME_PARTS)
+    res = parser.inspect_headers_only(payload.raw_headers)
+    return HeaderForensicsResponse(
+        sender_name=res.sender_name,
+        sender_email=res.sender_email,
+        sender_domain=res.sender_domain,
+        reply_to_email=res.reply_to_email,
+        return_path_email=res.return_path_email,
+        subject=res.subject,
+        message_id=res.message_id,
+        auth_spf=res.auth_spf,
+        auth_dkim=res.auth_dkim,
+        auth_dmarc=res.auth_dmarc,
+        reply_to_mismatch=res.reply_to_mismatch,
+        return_path_mismatch=res.return_path_mismatch,
+        hops=[
+            ReceivedHopOut(
+                hop_index=h.hop_index,
+                from_host=h.from_host,
+                by_host=h.by_host,
+                with_protocol=h.with_protocol,
+                ip_addresses=h.ip_addresses,
+                is_private_or_loopback=h.is_private_or_loopback,
+                timestamp_raw=h.timestamp_raw,
+                raw_summary=h.raw_summary,
+            )
+            for h in res.hops
+        ],
     )
 
 
