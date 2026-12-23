@@ -55,11 +55,14 @@ Interactive OpenAPI/Swagger documentation is served dynamically at `/docs` and `
 - `POST /api/v1/contact` (201 Created, Rate limited) — Submits `{ "name", "email", "subject", "category", "message" }` for admin triage.
 
 ### 8. Administration (`/api/v1/admin` — Admin Role Required)
-- `GET /api/v1/admin/overview` — Returns system monitoring snapshot, users, ML models, recent detections, audit logs, and contact inquiries.
+- `GET /api/v1/admin/overview` — Returns system monitoring snapshot, users, ML models, recent detections, audit logs, contact inquiries, and sender domain policies.
 - `GET /api/v1/admin/monitoring` — Returns runtime health, DB metrics, average latency, and ML readiness.
 - `PATCH /api/v1/admin/users/{user_id}` (CSRF required) — Updates `role` (`user`/`admin`) or `is_active` with self-lockout and last-admin protection.
 - `POST /api/v1/admin/models/activate` (CSRF required) — Verifies SHA-256 artifact checksum and hot-swaps active ML classifier.
 - `PATCH /api/v1/admin/contacts/{inquiry_id}` (CSRF required) — Transitions contact inquiry status (`open`, `in_review`, `resolved`).
+- `GET /api/v1/admin/domain-policies` — Lists configured sender domain allowlist and blocklist policies.
+- `POST /api/v1/admin/domain-policies` (CSRF required) — Creates or updates a sender domain policy (`allow` or `block`) with domain normalization and audit logging.
+- `DELETE /api/v1/admin/domain-policies/{policy_id}` (CSRF required) — Deletes a sender domain policy rule by ID and records an audit event.
 
 ## Error Format
 All errors return consistent JSON without stack traces:

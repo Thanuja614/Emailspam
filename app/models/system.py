@@ -61,3 +61,16 @@ class ContactInquiry(Base):
     )
 
     user: Mapped["User | None"] = relationship("User", back_populates="contact_inquiries")
+
+
+class DomainPolicy(Base):
+    """Administrator-governed sender domain allowlist and blocklist rules."""
+
+    __tablename__ = "domain_policies"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    domain: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
+    policy_type: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # "allow" | "block"
+    notes: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    created_by: Mapped[str] = mapped_column(String(80), nullable=False, default="admin")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

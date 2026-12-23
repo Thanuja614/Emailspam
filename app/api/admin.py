@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_client_ip, require_admin, verify_api_csrf
@@ -13,12 +13,15 @@ from app.schemas.admin import (
     AdminDashboardResponse,
     AdminModelActivateRequest,
     AdminUserUpdateRequest,
+    DomainPolicyOut,
+    DomainPolicyUpsertRequest,
     SystemMonitoringOut,
 )
 from app.schemas.auth import UserOut
 from app.schemas.contact import ContactInquiryOut
 from app.schemas.ml import ModelComparisonResponse
 from app.services.admin_service import AdminService
+from app.services.domain_policy_service import DomainPolicyService
 
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -102,3 +105,55 @@ def admin_triage_contact(
         acting_admin=admin,
         ip_address=get_client_ip(request),
     )
+
+
+@router.get("/domain-policies", response_model=list[DomainPolicyOut], summary="List sender domain policies")
+def admin_list_domain_policies(
+    _admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> list[DomainPolicyOut]:
+    return [DomainPolicyOut.model_validate(p) for p in DomainPolicyService.list_policies(db)]
+
+
+@router.post(
+    "/domain-policies",
+    response_model=DomainPolicyOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_api_csrf)],
+    summary="Create or update a sender domain allowlist/blocklist rule",
+)
+def admin_upsert_domain_policy(
+    payload: DomainPolicyUpsertRequest,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> DomainPolicyOut:
+    rec = DomainPolicyService.upsert_policy(
+        db,
+        domain=payload.domain,
+        policy_type=payload.policy_type,
+        notes=payload.notes,
+        acting_admin=admin,
+        ip_address=get_client_ip(request),
+    )
+    return DomainPolicyOut.model_validate(rec)
+
+
+@router.delete(
+    "/domain-policies/{policy_id}",
+    dependencies=[Depends(verify_api_csrf)],
+    summary="Delete a sender domain policy entry",
+)
+def admin_delete_domain_policy(
+    policy_id: int,
+    request: Request,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    DomainPolicyService.delete_policy(
+        db,
+        policy_id=policy_id,
+        acting_admin=admin,
+        ip_address=get_client_ip(request),
+    )
+    return {"message": "Domain policy removed."}

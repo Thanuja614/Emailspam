@@ -32,6 +32,25 @@ class AdminContactUpdateRequest(BaseModel):
     status: Literal["open", "in_review", "resolved"]
 
 
+class DomainPolicyUpsertRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    domain: str = Field(min_length=3, max_length=253)
+    policy_type: Literal["allow", "block"]
+    notes: str = Field(default="", max_length=300)
+
+
+class DomainPolicyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    domain: str
+    policy_type: str
+    notes: str
+    created_by: str
+    created_at: datetime
+
+
 class AuditLogOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -70,3 +89,4 @@ class AdminDashboardResponse(BaseModel):
     recent_detections: list[EmailAnalysisSummaryOut]
     recent_audit_logs: list[AuditLogOut]
     contact_inquiries: list[ContactInquiryOut]
+    domain_policies: list[DomainPolicyOut] = Field(default_factory=list)
