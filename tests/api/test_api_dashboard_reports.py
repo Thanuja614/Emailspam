@@ -1,0 +1,74 @@
+"""API tests for dashboard summary, filtered history, CSV/JSON exports, deletion, and contact."""
+
+from __future__ import annotations
+
+import csv
+import io
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.conftest import create_and_login_user
+
+
+pytestmark = pytest.mark.api
+
+
+def test_dashboard_reports_csv_injection_and_contact_api(client: TestClient) -> None:
+    headers = create_and_login_user(client, username="rep_user", email="rep@example.com")
+
+    # Submit an email whose subject starts with a spreadsheet formula payload.
+    formula_subject = "=CMD|'/C calc'!A0 Urgent Invoice"
+    scan = client.post(
+        "/api/v1/analysis/text",
+        headers=headers,
+        json={
+            "subject": formula_subject,
+            "sender": "billing@example.org",
+            "raw_email": "Please review attached schedule and ignore promotional noise.",
+        },
+    )
+    assert scan.status_code == 201
+    uuid_val = scan.json()["analysis_uuid"]
+
+    # Dashboard summary reflects analyzed record
+    dash = client.get("/api/v1/dashboard/summary")
+    assert dash.status_code == 200
+    assert dash.json()["kpis"]["total_analyzed"] == 1
+    assert len(dash.json()["daily_trend"]) == 14
+
+    # History filter finds record
+    hist = client.get("/api/v1/reports", params={"query": "Invoice"})
+    assert hist.status_code == 200
+    assert hist.json()["total"] == 1
+
+    # Export CSV neutralizes leading '=' formula trigger
+    csv_resp = client.get("/api/v1/reports/export/csv")
+    assert csv_resp.status_code == 200
+    rows = list(csv.reader(io.StringIO(csv_resp.text)))
+    assert len(rows) == 2
+    assert rows[1][5].startswith("'=")
+
+    # JSON export returns structured bundle
+    json_resp = client.get(f"/api/v1/reports/{uuid_val}/export/json")
+    assert json_resp.status_code == 200
+    assert json_resp.json()["analysis_uuid"] == uuid_val
+
+    # Delete record requires CSRF and removes row
+    del_resp = client.delete(f"/api/v1/reports/{uuid_val}", headers=headers)
+    assert del_resp.status_code == 200
+    assert client.get(f"/api/v1/reports/{uuid_val}").status_code == 404
+
+    # Contact endpoint persists inquiry
+    contact = client.post(
+        "/api/v1/contact",
+        json={
+            "name": "Sam Researcher",
+            "email": "sam@example.com",
+            "subject": "False positive sample",
+            "category": "false_positive",
+            "message": "Sharing feedback on a clean internal IT notification email.",
+        },
+    )
+    assert contact.status_code == 201
+    assert contact.json()["status"] == "open"
