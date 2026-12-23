@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import AuthContext, get_client_ip, get_current_auth
 from app.database import get_db
+from app.exporters import format_slack_alert_card, generate_sarif_report, generate_sigma_yaml
 from app.playbooks import IncidentPlaybook, generate_incident_playbook, generate_yara_rule
 from app.schemas.threat_intel import ThreatIntelFeedOut
 from app.security.sanitizer import sanitize_filename
@@ -146,3 +147,86 @@ def export_analysis_yara(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get(
+    "/{analysis_uuid}/sigma",
+    summary="Download Sigma YAML detection rule for an analyzed email",
+)
+def export_analysis_sigma(
+    analysis_uuid: str,
+    request: Request,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> Response:
+    detail = ReportService.get_analysis_detail(db, analysis_uuid=analysis_uuid, user=ctx.user)
+    sigma_yml = generate_sigma_yaml(detail)
+    record_audit_event(
+        db,
+        action="SIGMA_RULE_EXPORTED",
+        actor_username=ctx.user.username,
+        user_id=ctx.user.id,
+        resource_type="threat_intel",
+        resource_id=analysis_uuid,
+        ip_address=get_client_ip(request),
+        status="success",
+        details="Synthesized Sigma YAML email detection rule.",
+    )
+    db.commit()
+    safe_prefix = sanitize_filename(analysis_uuid[:8], fallback="report")
+    return Response(
+        content=sigma_yml,
+        media_type="application/x-yaml; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="sentinelmail_{safe_prefix}.sigma.yml"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get(
+    "/{analysis_uuid}/sarif",
+    summary="Export analysis threat findings as an OASIS SARIF 2.1.0 JSON report",
+)
+def export_analysis_sarif(
+    analysis_uuid: str,
+    request: Request,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> Response:
+    detail = ReportService.get_analysis_detail(db, analysis_uuid=analysis_uuid, user=ctx.user)
+    sarif_doc = generate_sarif_report(detail)
+    record_audit_event(
+        db,
+        action="SARIF_EXPORTED",
+        actor_username=ctx.user.username,
+        user_id=ctx.user.id,
+        resource_type="threat_intel",
+        resource_id=analysis_uuid,
+        ip_address=get_client_ip(request),
+        status="success",
+        details="Exported OASIS SARIF 2.1.0 findings report.",
+    )
+    db.commit()
+    safe_prefix = sanitize_filename(analysis_uuid[:8], fallback="report")
+    return Response(
+        content=json.dumps(sarif_doc, indent=2),
+        media_type="application/sarif+json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="sentinelmail_{safe_prefix}.sarif.json"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get(
+    "/{analysis_uuid}/chatops",
+    summary="Render a defanged Slack/Teams Block-Kit alert card payload",
+)
+def export_analysis_chatops(
+    analysis_uuid: str,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    detail = ReportService.get_analysis_detail(db, analysis_uuid=analysis_uuid, user=ctx.user)
+    return format_slack_alert_card(detail)
