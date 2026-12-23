@@ -10,6 +10,7 @@ from app.api.dashboard import router as dashboard_router
 from app.api.health import router as health_router
 from app.api.ml import router as ml_router
 from app.api.reports import router as reports_router
+from app.api.threat_intel import router as threat_intel_router
 
 
 api_v1_router = APIRouter(prefix="/api/v1")
@@ -18,6 +19,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(analysis_router)
 api_v1_router.include_router(dashboard_router)
 api_v1_router.include_router(reports_router)
+api_v1_router.include_router(threat_intel_router)
 api_v1_router.include_router(ml_router)
 api_v1_router.include_router(admin_router)
 api_v1_router.include_router(contact_router)
