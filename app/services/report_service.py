@@ -228,6 +228,87 @@ class ReportService:
         db.commit()
         return buf.getvalue()
 
+    @classmethod
+    def export_markdown(
+        cls,
+        db: Session,
+        *,
+        analysis_uuid: str,
+        user: User,
+        ip_address: str = "unknown",
+    ) -> str:
+        """Render a standalone, defanged Markdown forensic incident report."""
+        detail = cls.get_analysis_detail(db, analysis_uuid=analysis_uuid, user=user)
+
+        def _md_inline(val: str) -> str:
+            return str(val).replace("`", "'").replace("\r", " ").replace("\n", " ").strip()
+
+        lines = [
+            f"# SentinelMail Forensic Email Report — `{detail.analysis_uuid}`",
+            "",
+            f"- **Risk Verdict**: **{detail.risk_level}** (`{detail.composite_risk_score:.1f} / 100`)",
+            f"- **Timestamp (UTC)**: `{detail.created_at.isoformat()}`",
+            f"- **Source**: `{detail.source_type}`" + (f" (`{_md_inline(detail.source_filename)}`)" if detail.source_filename else ""),
+            f"- **Content SHA-256**: `{detail.content_sha256}`",
+            f"- **Subject**: {_md_inline(detail.subject)}",
+            f"- **From**: `{_md_inline(detail.sender_email or 'unknown')}` (Reply-To: `{_md_inline(detail.reply_to_email or 'none')}`)",
+            f"- **Authentication Headers**: `SPF={detail.auth_spf}` | `DKIM={detail.auth_dkim}` | `DMARC={detail.auth_dmarc}`",
+            "",
+            "## Classification & Certainty",
+            "",
+            f"- **ML Prediction ({detail.ml_model_name})**: `{detail.ml_prediction}` (`{detail.ml_spam_probability * 100:.1f}%` spam probability)",
+            f"- **Statistical Model Confidence**: `{detail.ml_confidence:.1f}%`",
+            f"- **Security Certainty**: **{detail.security_certainty}**",
+            f"- **Certainty Note**: {_md_inline(detail.certainty_note)}",
+            f"- **Summary**: {_md_inline(detail.executive_summary)}",
+            "",
+            "## Triggered Threat Signals",
+            "",
+        ]
+        if detail.signals:
+            for sig in detail.signals:
+                lines.append(
+                    f"- **[{sig.severity.upper()}] `{sig.indicator_name}`**: {_md_inline(sig.explanation)} "
+                    f"(Evidence: `{_md_inline(sig.matched_excerpt)}`)"
+                )
+        else:
+            lines.append("- None detected.")
+
+        lines.extend(["", "## Extracted URLs (Defanged)", ""])
+        if detail.urls:
+            for u in detail.urls:
+                lines.append(f"- `{u.defanged_url}` — Risk `{u.risk_score:.0f}/100` ({_md_inline('; '.join(u.reasons))})")
+        else:
+            lines.append("- None extracted.")
+
+        lines.extend(["", "## Attachment Metadata (Never Executed)", ""])
+        if detail.attachments:
+            for att in detail.attachments:
+                lines.append(
+                    f"- `{_md_inline(att.filename)}` (`{att.size_bytes}` B, entropy `{att.shannon_entropy:.2f}`, "
+                    f"SHA-256 `{att.sha256_digest[:16]}...`) — Risk `{att.risk_score:.0f}/100`: {_md_inline(att.risk_reason)}"
+                )
+        else:
+            lines.append("- No MIME attachments.")
+
+        lines.extend(["", "## Recommended Actions", ""])
+        for rec in detail.recommendations:
+            lines.append(f"- {_md_inline(rec)}")
+
+        record_audit_event(
+            db,
+            action="REPORT_EXPORTED_MARKDOWN",
+            actor_username=user.username,
+            user_id=user.id,
+            resource_type="report",
+            resource_id=analysis_uuid,
+            ip_address=ip_address,
+            status="success",
+            details="Exported standalone Markdown incident report.",
+        )
+        db.commit()
+        return "\n".join(lines) + "\n"
+
     @staticmethod
     def delete_analysis(
         db: Session,

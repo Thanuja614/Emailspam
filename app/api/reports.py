@@ -13,6 +13,7 @@ from app.schemas.analysis import EmailAnalysisDetailOut
 from app.schemas.report import PaginatedHistoryResponse, ReportFilterParams
 from app.services.auth_service import record_audit_event
 from app.services.report_service import ReportService
+from app.services.siem_formatter import format_siem_alert_bundle
 
 
 router = APIRouter(prefix="/reports", tags=["Reports & History"])
@@ -111,6 +112,60 @@ def export_report_json(
         media_type="application/json; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="sentinelmail_report_{analysis_uuid[:8]}.json"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/{analysis_uuid}/export/markdown", summary="Export single analysis forensic report as Markdown")
+def export_report_markdown(
+    analysis_uuid: str,
+    request: Request,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> Response:
+    md_body = ReportService.export_markdown(
+        db,
+        analysis_uuid=analysis_uuid,
+        user=ctx.user,
+        ip_address=get_client_ip(request),
+    )
+    return Response(
+        content=md_body,
+        media_type="text/markdown; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="sentinelmail_report_{analysis_uuid[:8]}.md"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/{analysis_uuid}/export/siem", summary="Export single analysis as SIEM ECS/CEF alert payload")
+def export_report_siem(
+    analysis_uuid: str,
+    request: Request,
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> Response:
+    detail = ReportService.get_analysis_detail(db, analysis_uuid=analysis_uuid, user=ctx.user)
+    siem_bundle = format_siem_alert_bundle(detail)
+    record_audit_event(
+        db,
+        action="REPORT_EXPORTED_SIEM",
+        actor_username=ctx.user.username,
+        user_id=ctx.user.id,
+        resource_type="report",
+        resource_id=analysis_uuid,
+        ip_address=get_client_ip(request),
+        status="success",
+        details="Exported SIEM CEF/ECS alert bundle.",
+    )
+    db.commit()
+    return Response(
+        content=json.dumps(siem_bundle, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="sentinelmail_siem_{analysis_uuid[:8]}.json"',
             "X-Content-Type-Options": "nosniff",
         },
     )

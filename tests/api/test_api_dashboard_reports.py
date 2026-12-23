@@ -54,6 +54,19 @@ def test_dashboard_reports_csv_injection_and_contact_api(client: TestClient) -> 
     assert json_resp.status_code == 200
     assert json_resp.json()["analysis_uuid"] == uuid_val
 
+    # Markdown export returns standalone defanged forensic report
+    md_resp = client.get(f"/api/v1/reports/{uuid_val}/export/markdown")
+    assert md_resp.status_code == 200
+    assert "# SentinelMail Forensic Email Report" in md_resp.text
+    assert uuid_val in md_resp.text
+
+    # SIEM export returns CEF syslog string and ECS-style bundle
+    siem_resp = client.get(f"/api/v1/reports/{uuid_val}/export/siem")
+    assert siem_resp.status_code == 200
+    siem_data = siem_resp.json()
+    assert siem_data["schema"] == "sentinelmail-siem-alert-v1"
+    assert siem_data["cef_syslog"].startswith("CEF:0|SentinelMail|EmailThreatDetector|")
+
     # Delete record requires CSRF and removes row
     del_resp = client.delete(f"/api/v1/reports/{uuid_val}", headers=headers)
     assert del_resp.status_code == 200
