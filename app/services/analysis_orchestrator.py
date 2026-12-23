@@ -27,6 +27,7 @@ from app.schemas.analysis import (
     UrlIndicatorOut,
 )
 from app.services.auth_service import record_audit_event
+from app.services.domain_policy_service import DomainPolicyService
 from app.services.email_parser import EmailParserService, ParsedEmail
 from app.services.phishing_detector import DetectedSignal, PhishingDetectorService
 from app.services.risk_scorer import RiskScoringEngine
@@ -110,7 +111,24 @@ class AnalysisOrchestrator:
                     )
                 )
 
-        # 3. Run ML spam classifier and link active DB ModelRegistryRecord if available.
+        # 3. Check administrator sender domain policy and ML spam classifier.
+        policy_record = DomainPolicyService.lookup_sender_policy(db, parsed.sender_domain)
+        policy_type = policy_record.policy_type if policy_record else None
+        if policy_record is not None:
+            all_signals.append(
+                DetectedSignal(
+                    category="domain_policy",
+                    severity="critical" if policy_type == "block" else "info",
+                    indicator_name=f"sender_domain_{policy_type}listed",
+                    matched_excerpt=policy_record.domain,
+                    weight=40.0 if policy_type == "block" else 0.0,
+                    explanation=(
+                        f"Sender domain matches administrator {policy_type}list entry"
+                        + (f" ({policy_record.notes})." if policy_record.notes else ".")
+                    ),
+                )
+            )
+
         active_model_row = db.scalar(
             select(ModelRegistryRecord).where(ModelRegistryRecord.is_active.is_(True))
         )
@@ -126,6 +144,7 @@ class AnalysisOrchestrator:
             ml_result=ml_result,
             phishing=phishing_result,
             url_result=url_result,
+            domain_policy=policy_type,
         )
 
         elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)

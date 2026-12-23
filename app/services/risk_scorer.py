@@ -41,6 +41,7 @@ class RiskScoringEngine:
         ml_result: SpamInferenceResult,
         phishing: PhishingAssessment,
         url_result: UrlAssessmentResult,
+        domain_policy: str | None = None,
     ) -> RiskAssessment:
         attachment_risk = max((att.risk_score for att in parsed.attachments), default=0.0)
         ml_spam_pct = round(ml_result.spam_probability * 100.0, 1) if ml_result.model_loaded else 0.0
@@ -80,6 +81,15 @@ class RiskScoringEngine:
         if has_exec_attachment:
             floor_score = max(floor_score, 78.0)
             override_reasons.append("Dangerous executable or double-extension attachment detected.")
+
+        if domain_policy == "block":
+            floor_score = max(floor_score, 88.0)
+            override_reasons.append(
+                f"Sender domain '{parsed.sender_domain}' matches administrator blocklist policy."
+            )
+        elif domain_policy == "allow" and not has_exec_attachment and not has_anchor_mismatch and parsed.auth_dmarc != "fail":
+            # Allowlist slightly reduces benign text false-positive noise without hiding technical threats.
+            floor_score = max(0.0, floor_score - 12.0)
 
         if has_anchor_mismatch and (has_critical_phish_cue or phishing.phishing_score >= 25.0):
             floor_score = max(floor_score, 80.0)

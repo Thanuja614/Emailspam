@@ -23,6 +23,7 @@ from app.schemas.admin import (
     AdminDashboardResponse,
     AdminUserUpdateRequest,
     AuditLogOut,
+    DomainPolicyOut,
     SystemMonitoringOut,
 )
 from app.schemas.analysis import EmailAnalysisSummaryOut
@@ -30,6 +31,7 @@ from app.schemas.auth import UserOut
 from app.schemas.contact import ContactInquiryOut
 from app.schemas.ml import ModelComparisonResponse, ModelMetricOut
 from app.services.auth_service import record_audit_event
+from app.services.domain_policy_service import DomainPolicyService
 from app.services.risk_scorer import RISK_HIGH
 
 
@@ -170,6 +172,10 @@ class AdminService:
                 select(ContactInquiry).order_by(ContactInquiry.created_at.desc()).limit(25)
             ).all()
         ]
+        policies = [
+            DomainPolicyOut.model_validate(p)
+            for p in DomainPolicyService.list_policies(db)
+        ]
         return AdminDashboardResponse(
             monitoring=monitoring,
             users=users,
@@ -177,6 +183,7 @@ class AdminService:
             recent_detections=detections,
             recent_audit_logs=audits,
             contact_inquiries=inquiries,
+            domain_policies=policies,
         )
 
     @staticmethod
