@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "email-spam-phishing-detector"
+version = "1.0.0"
+description = "Intelligent Email Spam and Phishing Detection System with ML classification, phishing heuristics, URL inspection, and risk scoring."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: isolated unit tests for security, parsing, ML, and scoring components",
+    "integration: cross-module database and service workflow tests",
+    "api: FastAPI endpoint, auth, CSRF, and input validation tests",
+]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["tests/*", "scripts/*"]
