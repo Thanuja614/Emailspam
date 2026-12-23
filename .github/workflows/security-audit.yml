@@ -1,0 +1,36 @@
+name: Security Posture & Detection Rule Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  security-audit:
+    name: ML Manifest Integrity & SARIF Generation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Verify security posture and SHA-256 ML model manifest
+        run: python scripts/security_audit.py --json
+
+      - name: Verify static pipeline throughput benchmark
+        run: python scripts/benchmark_pipeline.py --iterations 2 --json
+
+      - name: Synthesize Sigma, YARA, and SARIF rule bundles
+        run: python scripts/export_sample_rules.py --output-dir ./ci_rules_out --json

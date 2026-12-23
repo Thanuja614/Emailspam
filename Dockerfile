@@ -13,9 +13,12 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY app ./app
+COPY alembic.ini ./alembic.ini
+COPY alembic ./alembic
 COPY scripts ./scripts
 COPY models ./models
 COPY data/samples ./data/samples
+COPY data/fixtures ./data/fixtures
 
 RUN chown -R appuser:appgroup /app
 USER appuser
