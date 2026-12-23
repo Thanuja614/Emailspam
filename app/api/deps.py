@@ -46,6 +46,7 @@ def get_optional_auth(
     payload = session_mgr.verify_session_token(cookie_val)
     if payload is None:
         return None
+    # Re-query active user state per request so suspended accounts lose access immediately.
     user = db.scalar(select(User).where(User.id == payload.user_id))
     if user is None or not user.is_active:
         return None
@@ -78,6 +79,7 @@ def verify_api_csrf(
     session_mgr: SessionManager = Depends(get_session_manager),
 ) -> None:
     """Enforce valid X-CSRF-Token header bound to the caller's signed session nonce."""
+    # Browser cookies are sent automatically on cross-site calls; custom header + HMAC blocks CSRF.
     token = request.headers.get("X-CSRF-Token")
     if not session_mgr.verify_csrf_token(token, session_nonce=ctx.session.nonce):
         raise AuthorizationError("Missing or invalid CSRF security token.")

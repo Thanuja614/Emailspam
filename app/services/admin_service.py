@@ -43,6 +43,7 @@ class AdminService:
     def get_model_comparison(db: Session) -> ModelComparisonResponse:
         settings = get_settings()
         predictor = get_spam_predictor()
+        # Prefer persisted database metrics; fall back to local manifest JSON prior to DB sync.
         records = db.scalars(
             select(ModelRegistryRecord).order_by(ModelRegistryRecord.f1_score.desc())
         ).all()

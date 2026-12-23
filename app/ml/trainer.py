@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -51,22 +52,23 @@ def _candidate_algorithms() -> list[CandidateAlgorithm]:
         CandidateAlgorithm(
             name="logistic_regression",
             display_name="Logistic Regression (Balanced L2)",
+            # alpha=0.5 replaces deprecated C=2.0 in scikit-learn 1.10+ cleanly.
             estimator_factory=lambda: LogisticRegression(
                 max_iter=1000,
-                C=2.0,
+                alpha=0.5,
                 class_weight="balanced",
                 random_state=42,
             ),
         ),
         CandidateAlgorithm(
             name="random_forest",
-            display_name="Random Forest Classifier (160 Trees)",
+            display_name="Random Forest Classifier (120 Trees)",
             estimator_factory=lambda: RandomForestClassifier(
-                n_estimators=160,
-                max_depth=32,
+                n_estimators=120,
+                max_depth=28,
                 min_samples_leaf=2,
                 class_weight="balanced_subsample",
-                n_jobs=-1,
+                n_jobs=1,
                 random_state=42,
             ),
         ),
@@ -107,30 +109,41 @@ def train_and_evaluate_all(
     min_df: int = 2,
     version_tag: str = "v1.0.0",
 ) -> ModelManifest:
-    """Train NB, Logistic Regression, and Random Forest on identical splits and serialize artifacts."""
+    """Train NB, Logistic Regression, and Random Forest on identical splits and serialize artifacts.
+
+    Fits the FeatureUnion strictly ONCE on X_train (zero test leakage) and reuses the
+    transformed sparse matrices across candidate classifiers before packaging each model
+    inside a standalone scikit-learn Pipeline for single-call inference.
+    """
     entries: list[RegisteredModelEntry] = []
     trained_timestamp = datetime.now(timezone.utc).isoformat()
 
-    for candidate in _candidate_algorithms():
-        logger.info("Training %s on %d samples...", candidate.display_name, len(dataset.X_train))
-        # Build a fresh FeatureUnion inside every Pipeline so .fit() learns ONLY from X_train.
-        pipeline = Pipeline(
-            steps=[
-                ("features", build_feature_union(max_features=max_features, min_df=min_df)),
-                ("classifier", candidate.estimator_factory()),
-            ]
-        )
-        pipeline.fit(dataset.X_train, dataset.y_train)
+    logger.info("Fitting leakage-free TF-IDF + Lexical FeatureUnion on %d training samples...", len(dataset.X_train))
+    feature_union = build_feature_union(max_features=max_features, min_df=min_df)
+    X_train_vec = feature_union.fit_transform(dataset.X_train, dataset.y_train)
+    X_test_vec = feature_union.transform(dataset.X_test)
+    logger.info("Feature matrix ready: train=%s, test=%s", X_train_vec.shape, X_test_vec.shape)
 
-        y_pred = pipeline.predict(dataset.X_test).tolist()
-        if hasattr(pipeline, "predict_proba"):
-            y_prob = pipeline.predict_proba(dataset.X_test)[:, 1].tolist()
+    for candidate in _candidate_algorithms():
+        logger.info("Training %s...", candidate.display_name)
+        clf = candidate.estimator_factory()
+        clf.fit(X_train_vec, dataset.y_train)
+
+        y_pred = clf.predict(X_test_vec).tolist()
+        if hasattr(clf, "predict_proba"):
+            y_prob = clf.predict_proba(X_test_vec)[:, 1].tolist()
         else:
             y_prob = None
 
         metrics = evaluate_binary_predictions(dataset.y_test, y_pred, y_prob)
+        standalone_pipeline = Pipeline(
+            steps=[
+                ("features", copy.deepcopy(feature_union)),
+                ("classifier", clf),
+            ]
+        )
         artifact_filename = f"spam_{candidate.name}.joblib"
-        artifact_sha = save_pipeline_artifact(pipeline, model_dir / artifact_filename)
+        artifact_sha = save_pipeline_artifact(standalone_pipeline, model_dir / artifact_filename)
 
         entries.append(
             RegisteredModelEntry(

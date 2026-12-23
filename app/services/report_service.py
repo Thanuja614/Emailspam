@@ -39,6 +39,7 @@ class ReportService:
         if filters.source_type:
             conditions.append(EmailAnalysis.source_type == filters.source_type)
         if filters.query and filters.query.strip():
+            # Escape LIKE wildcards so literal '%' or '_' characters cannot broaden search scope.
             escaped = escape_like_wildcards(filters.query.strip())
             pattern = f"%{escaped}%"
             conditions.append(
@@ -66,6 +67,7 @@ class ReportService:
             db.scalar(select(func.count(EmailAnalysis.id)).where(*conditions)) or 0
         )
         total_pages = max(1, math.ceil(total / filters.page_size)) if total else 1
+        # Clamp out-of-range page numbers gracefully to the last valid page.
         safe_page = min(filters.page, total_pages)
         offset = (safe_page - 1) * filters.page_size
 

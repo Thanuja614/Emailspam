@@ -90,6 +90,7 @@ def compute_shannon_entropy(data: bytes) -> float:
     counts = Counter(data)
     total = len(data)
     entropy = 0.0
+    # Encrypted, compressed, or packed executables typically exceed ~7.2 bits/byte.
     for count in counts.values():
         prob = count / total
         entropy -= prob * math.log2(prob)
@@ -100,6 +101,7 @@ def _extract_address_parts(header_value: str | None) -> tuple[str, str, str]:
     """Return (display_name, normalized_email, domain) from an RFC 5322 address header."""
     if not header_value:
         return "", "", ""
+    # parseaddr safely isolates display name vs mailbox even when quotes contain brand names.
     display_name, addr = parseaddr(str(header_value))
     clean_name = sanitize_plain_text(display_name, max_length=180)
     clean_addr = sanitize_plain_text(addr, max_length=300).lower()
@@ -109,6 +111,7 @@ def _extract_address_parts(header_value: str | None) -> tuple[str, str, str]:
 
 def _parse_auth_results(msg: EmailMessage) -> tuple[str, str, str]:
     """Extract SPF, DKIM, and DMARC verification statuses from mail headers."""
+    # Concatenate all Authentication-Results hops because upstream MX servers may append separate headers.
     auth_headers = [str(val) for val in msg.get_all("Authentication-Results", [])]
     combined = " ".join(auth_headers)
 
@@ -118,6 +121,7 @@ def _parse_auth_results(msg: EmailMessage) -> tuple[str, str, str]:
 
     spf = spf_match.group(1).lower() if spf_match else "absent"
     if spf == "absent":
+        # Fall back to legacy Received-SPF headers when Authentication-Results omits SPF.
         rec_spf = msg.get("Received-SPF")
         if rec_spf:
             rec_match = _RECEIVED_SPF_RE.search(str(rec_spf))
@@ -160,6 +164,7 @@ def _inspect_attachment_metadata(part: EmailMessage, raw_payload: bytes) -> Pars
         risk_score += 35.0
         reasons.append(f"Potentially active/archive container extension ({final_ext})")
 
+    # Catch executable MIME declarations even when extension is ambiguous or omitted.
     if content_type in {"application/x-msdownload", "application/x-dosexec", "text/javascript"}:
         risk_score += 20.0
         reasons.append(f"Risky declared MIME type ({content_type})")
@@ -168,6 +173,7 @@ def _inspect_attachment_metadata(part: EmailMessage, raw_payload: bytes) -> Pars
         risk_score += 15.0
         reasons.append(f"High payload entropy ({entropy:.2f} bits/byte) suggesting packed/encrypted content")
 
+    # Never persist raw attachment bytes; return strictly forensic metadata descriptors.
     risk_score = min(100.0, round(risk_score, 1))
     reason_text = "; ".join(reasons) if reasons else "Standard non-executable attachment metadata."
     return ParsedAttachment(

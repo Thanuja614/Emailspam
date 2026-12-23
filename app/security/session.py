@@ -44,6 +44,7 @@ class SessionManager:
         if not token or not isinstance(token, str):
             return None
         try:
+            # Verify HMAC signature and server-side TTL before trusting any claim.
             data = self._session_serializer.loads(
                 token,
                 max_age=self._settings.SESSION_MAX_AGE_SECONDS,
@@ -62,6 +63,7 @@ class SessionManager:
         scope = session_nonce or "anon"
         random_salt = secrets.token_hex(16)
         message = f"{scope}:{random_salt}".encode("utf-8")
+        # Bind CSRF HMAC strictly to the user's session nonce to block cross-session replay.
         sig = hmac.new(self._csrf_key, message, hashlib.sha256).hexdigest()
         return f"{random_salt}.{sig}"
 
@@ -78,4 +80,5 @@ class SessionManager:
         scope = session_nonce or "anon"
         expected_message = f"{scope}:{random_salt}".encode("utf-8")
         expected_sig = hmac.new(self._csrf_key, expected_message, hashlib.sha256).hexdigest()
+        # Use constant-time comparison to avoid timing side channels on CSRF signatures.
         return hmac.compare_digest(expected_sig, provided_sig)

@@ -24,6 +24,7 @@ class NormalizedTextTransformer(BaseEstimator, TransformerMixin):
         return self._prep
 
     def fit(self, X: list[str], y: object = None) -> "NormalizedTextTransformer":
+        # Stateless normalization requires no corpus statistics, preventing test leakage.
         return self
 
     def transform(self, X: list[str]) -> list[str]:
@@ -53,6 +54,7 @@ class LexicalNumericTransformer(BaseEstimator, TransformerMixin):
         return self._prep
 
     def fit(self, X: list[str], y: object = None) -> "LexicalNumericTransformer":
+        # Row-wise lexical statistics are strictly stateless prior to MinMaxScaler fitting.
         return self
 
     def transform(self, X: list[str]) -> np.ndarray:
@@ -62,6 +64,7 @@ class LexicalNumericTransformer(BaseEstimator, TransformerMixin):
             text = str(raw_item)
             stats = prep.extract_lexical_stats(text)
             excl_density = min(1.0, stats.exclamation_count / max(1, stats.word_count + 5))
+            # Clamp unbounded counts so extreme spam messages do not skew scaling ranges.
             rows.append(
                 [
                     float(stats.uppercase_ratio),

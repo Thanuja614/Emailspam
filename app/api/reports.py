@@ -65,6 +65,7 @@ def export_reports_csv(
         ip_address=get_client_ip(request),
     )
     filename = f"sentinelmail_report_{analysis_uuid[:8]}.csv" if analysis_uuid else "sentinelmail_analysis_history.csv"
+    # Force attachment download and nosniff so browsers never execute CSV content as HTML/JS.
     return Response(
         content=csv_body,
         media_type="text/csv; charset=utf-8",

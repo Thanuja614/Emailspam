@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app.ml.types import SpamInferenceResult
 from app.services.email_parser import ParsedEmail
 from app.services.phishing_detector import DetectedSignal, PhishingAssessment
 from app.services.url_analyzer import UrlAssessmentResult
@@ -17,19 +18,6 @@ from app.services.url_analyzer import UrlAssessmentResult
 RISK_SAFE = "Safe / Low Risk"
 RISK_SUSPICIOUS = "Suspicious / Medium Risk"
 RISK_HIGH = "High Risk / Potential Phishing"
-
-
-@dataclass(frozen=True)
-class SpamInferenceResult:
-    """Output produced by the trained ML pipeline (or neutral untrained fallback)."""
-
-    prediction_label: str  # "spam" | "legitimate" | "untrained"
-    spam_probability: float  # 0.0 .. 1.0
-    model_confidence: float  # 0.0 .. 100.0 (statistical confidence of classifier)
-    model_name: str
-    model_version_id: int | None
-    model_loaded: bool
-    top_tokens: list[dict[str, object]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -87,6 +75,8 @@ class RiskScoringEngine:
         override_reasons: list[str] = []
         floor_score = weighted_score
 
+        # Critical threat guardrails prevent dangerous technical payloads from being masked
+        # by polite language or low statistical spam scores.
         if has_exec_attachment:
             floor_score = max(floor_score, 78.0)
             override_reasons.append("Dangerous executable or double-extension attachment detected.")
@@ -106,12 +96,13 @@ class RiskScoringEngine:
         if phishing.phishing_score >= 65.0 or url_result.aggregate_url_risk >= 75.0:
             floor_score = max(floor_score, 68.0)
 
-        # Strong ML spam signal alone pushes into at least Suspicious / Medium Risk.
+        # Strong ML spam probability alone warrants at least Medium Risk review.
         if ml_result.model_loaded and ml_spam_pct >= 80.0:
             floor_score = max(floor_score, 48.0)
 
         composite_score = min(100.0, round(floor_score, 1))
 
+        # Thresholds align 1:1 with dashboard risk distribution buckets and UI badges.
         if composite_score >= 65.0:
             risk_level = RISK_HIGH
         elif composite_score >= 30.0:

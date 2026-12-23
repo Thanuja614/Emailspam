@@ -36,6 +36,7 @@ def set_session_cookie(
     settings: Settings,
     token: str,
 ) -> None:
+    # HttpOnly prevents JavaScript XSS access; SameSite=Lax mitigates cross-site cookie posts.
     response.set_cookie(
         key=settings.SESSION_COOKIE_NAME,
         value=token,

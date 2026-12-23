@@ -88,6 +88,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     async def security_headers_middleware(request: Request, call_next) -> Response:
         response: Response = await call_next(request)
         path = request.url.path
+        # Mitigate MIME-type sniffing, clickjacking, and cross-origin referrer leakage globally.
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -96,6 +97,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "Content-Security-Policy",
             _build_csp_header(path.startswith("/docs") or path.startswith("/redoc")),
         )
+        # Allow browser caching for immutable static assets while disabling caching on JSON APIs.
         if path.startswith("/static/"):
             response.headers.setdefault("Cache-Control", "public, max-age=3600")
         elif path.startswith("/api/"):

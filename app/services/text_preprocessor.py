@@ -11,6 +11,7 @@ import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 import nltk
@@ -92,6 +93,15 @@ def _load_stopwords(nltk_data_dir: Path | None = None) -> set[str]:
         return words - _KEEP_SIGNAL_WORDS
     except LookupError:
         return set(_FALLBACK_STOPWORDS)
+
+
+_FALLBACK_STEMMER = PorterStemmer()
+
+
+@lru_cache(maxsize=65536)
+def _cached_stem(token: str) -> str:
+    """Memoize Porter stemming across repeated vocabulary tokens for high corpus throughput."""
+    return _FALLBACK_STEMMER.stem(token)
 
 
 class TextPreprocessor:
@@ -177,7 +187,7 @@ class TextPreprocessor:
             if token.startswith("tok_"):
                 filtered.append(token)
             elif self._stemmer is not None:
-                filtered.append(self._stemmer.stem(token))
+                filtered.append(_cached_stem(token))
             else:
                 filtered.append(token)
         return " ".join(filtered)

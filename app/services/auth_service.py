@@ -75,10 +75,12 @@ class AuthService:
         ip_address: str = "unknown",
     ) -> User:
         """Create a new user account after validating password policy and uniqueness."""
+        # Enforce password strength prior to checking existence or creating database rows.
         pw_errors = validate_password_strength(payload.password)
         if pw_errors:
             raise ESPDException(" ".join(pw_errors), status_code=422, error_code="weak_password")
 
+        # Normalize lookups and enforce uniqueness across both username and email columns.
         existing = db.scalar(
             select(User).where(
                 or_(User.username == payload.username, User.email == payload.email)
@@ -98,6 +100,7 @@ class AuthService:
             is_active=True,
         )
         db.add(user)
+        # Flush generates user.id immediately so AuditLog references the new primary key.
         db.flush()
 
         record_audit_event(

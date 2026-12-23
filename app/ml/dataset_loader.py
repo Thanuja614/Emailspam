@@ -131,9 +131,11 @@ def _load_phishing_csv(raw_dir: Path, max_rows: int = 20_000) -> list[dict[str, 
         df = df.sample(n=max_rows, random_state=42)
 
     records: list[dict[str, object]] = []
-    for row in df.itertuples(index=False):
-        raw_text = str(getattr(row, text_col))
-        raw_label = str(getattr(row, type_col)).strip().lower()
+    # Iterate column arrays directly because CSV headers with spaces (e.g., "Email Text")
+    # are sanitized by pandas itertuples into positional attributes.
+    for raw_text_val, raw_label_val in zip(df[text_col].tolist(), df[type_col].tolist()):
+        raw_text = str(raw_text_val)
+        raw_label = str(raw_label_val).strip().lower()
         if "phish" in raw_label or "spam" in raw_label or raw_label == "1":
             label = 1
         elif "safe" in raw_label or "ham" in raw_label or "legit" in raw_label or raw_label == "0":

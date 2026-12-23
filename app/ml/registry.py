@@ -47,6 +47,7 @@ class ModelManifest:
 def compute_file_sha256(file_path: Path) -> str:
     """Compute SHA-256 digest of a serialized pipeline artifact."""
     hasher = hashlib.sha256()
+    # Stream in 64 KB chunks to compute checksums cleanly without loading huge files into RAM.
     with file_path.open("rb") as fh:
         for chunk in iter(lambda: fh.read(65536), b""):
             hasher.update(chunk)
@@ -56,6 +57,7 @@ def compute_file_sha256(file_path: Path) -> str:
 def save_pipeline_artifact(pipeline: Any, artifact_path: Path) -> str:
     """Serialize sklearn Pipeline via joblib and return its SHA-256 integrity hash."""
     artifact_path.parent.mkdir(parents=True, exist_ok=True)
+    # Level-3 compression balances fast load latency with compact serialized size.
     joblib.dump(pipeline, artifact_path, compress=3)
     return compute_file_sha256(artifact_path)
 
@@ -96,6 +98,7 @@ def verify_and_load_pipeline(model_dir: Path, entry: RegisteredModelEntry) -> An
     if model_dir.resolve() not in artifact_path.parents:
         raise ModelIntegrityError("Invalid model artifact path detected.")
 
+    # Pickle/joblib deserialization executes Python object graphs; refuse tampered files early.
     actual_sha = compute_file_sha256(artifact_path)
     if actual_sha != entry.artifact_sha256:
         raise ModelIntegrityError(

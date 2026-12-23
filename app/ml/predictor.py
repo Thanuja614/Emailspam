@@ -16,7 +16,7 @@ from app.ml.registry import (
     load_manifest,
     verify_and_load_pipeline,
 )
-from app.services.risk_scorer import SpamInferenceResult
+from app.ml.types import SpamInferenceResult
 
 
 logger = logging.getLogger("espd.ml.predictor")

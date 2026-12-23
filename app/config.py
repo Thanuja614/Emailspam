@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     ANALYSIS_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=10, le=3600)
 
     # Optional CLI Bootstrap Admin Defaults
-    SEED_ADMIN_EMAIL: str = "admin@sentinelmail.local"
+    SEED_ADMIN_EMAIL: str = "admin@sentinelmail.org"
     SEED_ADMIN_USERNAME: str = "secadmin"
     SEED_ADMIN_PASSWORD: str = "ChangeMe!StrongPass2026"
 

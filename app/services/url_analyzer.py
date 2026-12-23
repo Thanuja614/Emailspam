@@ -136,24 +136,27 @@ def _detect_brand_typosquat(
     sub = (ext.subdomain or "").lower()
     normalized_sld = sld.translate(_LEET_MAP).replace("rn", "m").replace("vv", "w")
     full_host = domain.lower()
+    normalized_host = full_host.translate(_LEET_MAP).replace("rn", "m").replace("vv", "w")
+    sld_segments = [seg for seg in normalized_sld.split("-") if seg]
 
     for brand, official_domains in _PROTECTED_BRANDS.items():
         if registered_domain in official_domains:
             return None, None
 
-        # Combo-squatting (e.g., "microsoft-security-verify.example" or "paypal.login.bad.top")
-        if brand in full_host and registered_domain not in official_domains:
-            return brand, f"Domain references brand '{brand}' outside official domains"
+        # Combo-squatting and leetspeak host embedding (e.g., "micros0ft-auth-check.top")
+        if (brand in full_host or brand in normalized_host) and registered_domain not in official_domains:
+            return brand, f"Domain references or mimics brand '{brand}' outside official domains"
 
-        # Typosquatting on second-level domain (e.g., "paypa1", "micros0ft")
+        # Typosquatting on second-level domain or hyphenated label tokens (e.g., "paypa1", "micros0ft-login")
         if len(brand) >= 5 and sld:
             if normalized_sld == brand and sld != brand:
                 return brand, f"Homoglyph/leetspeak impersonation of '{brand}' ({sld})"
-            dist = _levenshtein(normalized_sld, brand)
-            if 1 <= dist <= 1 or (len(brand) >= 7 and dist <= 2):
-                return brand, f"Domain label '{sld}' closely mimics brand '{brand}' (edit distance {dist})"
+            for candidate_label in [normalized_sld, *sld_segments]:
+                dist = _levenshtein(candidate_label, brand)
+                if 1 <= dist <= 1 or (len(brand) >= 7 and dist <= 2):
+                    return brand, f"Domain label '{sld}' closely mimics brand '{brand}' (edit distance {dist})"
 
-        if brand in sub and registered_domain not in official_domains:
+        if (brand in sub or brand in sub.translate(_LEET_MAP)) and registered_domain not in official_domains:
             return brand, f"Subdomain embeds '{brand}' while hosted on '{registered_domain}'"
 
     return None, None
@@ -186,16 +189,20 @@ class UrlAnalyzerService:
                 seen_urls.add(cleaned)
                 ordered_urls.append(cleaned)
 
-        # 1. Inspect HTML <a href="..."> links first so anchor display mismatches are preserved.
+        # 1. Inspect HTML <a href="..."> links first and remove anchor inner text so spoofed
+        # display URLs (e.g. <a href="evil">https://paypal.com</a>) are not treated as target links.
+        non_anchor_html_text = ""
         if html_body:
             soup = BeautifulSoup(html_body[:150_000], "html.parser")
             for anchor in soup.find_all("a", href=True):
                 href = str(anchor.get("href", ""))
                 visible = anchor.get_text(" ", strip=True)
                 _add_candidate(href, visible_text=visible)
+                anchor.decompose()
+            non_anchor_html_text = soup.get_text(" ", strip=True)
 
-        # 2. Scan plain text and HTML text for bare URLs.
-        for source in (plain_body, html_body):
+        # 2. Scan plain text and non-anchor HTML text for bare URLs.
+        for source in (plain_body, non_anchor_html_text):
             if not source:
                 continue
             for match in _URL_TEXT_RE.finditer(source[:150_000]):
@@ -249,7 +256,7 @@ class UrlAnalyzerService:
         reasons: list[str] = []
         risk = 0.0
 
-        # Check deceptive HTML anchor text mimicking another domain.
+        # Inspect visible anchor text for domain spoofing while ignoring generic CTA labels.
         has_anchor_mismatch = False
         for visible in visible_texts:
             dom_match = _DOMAIN_LIKE_RE.search(visible)
@@ -263,6 +270,7 @@ class UrlAnalyzerService:
                     reasons.append(f"Anchor text displays '{shown_host}' but links to '{domain}'")
                     break
 
+        # Browsers authenticate against the host after '@', discarding text before '@' as userinfo.
         if has_userinfo_at:
             risk += 50.0
             reasons.append("URL uses '@' userinfo trick to obscure true destination host")
@@ -271,10 +279,12 @@ class UrlAnalyzerService:
             risk += 45.0
             reasons.append(f"Uses raw IP address literal ({domain}) instead of a registered domain")
 
+        # IDN punycode or non-ASCII glyphs frequently mask Cyrillic/Greek lookalike spoofs.
         if is_punycode:
             risk += 45.0
             reasons.append("Contains punycode ('xn--') or non-ASCII IDN homograph characters")
 
+        # Flag shorteners statically; never expand them via outbound HTTP redirects.
         if is_shortener:
             risk += 30.0
             reasons.append(f"Uses URL shortener ({registered_domain}) hiding final destination")
