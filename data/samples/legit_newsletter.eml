@@ -1,0 +1,41 @@
+From: Engineering Weekly <digest@news.example.org>
+To: Alex Rivera <alex.rivera@corp.example.com>
+Reply-To: digest@news.example.org
+Return-Path: <bounce-digest@news.example.org>
+Subject: Weekly Architecture Briefing: Python 3.13 & PostgreSQL Indexing Notes
+Date: Mon, 21 Dec 2026 09:15:00 +0000
+Message-ID: <digest-20261221-01@news.example.org>
+Authentication-Results: mx.corp.example.com;
+    spf=pass smtp.mailfrom=news.example.org;
+    dkim=pass header.d=news.example.org;
+    dmarc=pass header.from=news.example.org
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="==BOUNDARY_LEGIT_01=="
+
+--==BOUNDARY_LEGIT_01==
+Content-Type: text/plain; charset="utf-8"
+
+Hello Alex,
+
+Here is this week's engineering digest covering SQLAlchemy 2.0 connection pooling
+tips, B-tree composite indexing strategies in PostgreSQL, and upcoming office hours.
+
+Read the full engineering notes on our internal portal:
+https://portal.example.org/engineering/weekly-briefing
+
+To manage your digest preferences, visit https://news.example.org/preferences
+
+Best regards,
+Engineering Editorial Team
+--==BOUNDARY_LEGIT_01==
+Content-Type: text/html; charset="utf-8"
+
+<html>
+  <body>
+    <p>Hello Alex,</p>
+    <p>Here is this week's engineering digest covering SQLAlchemy 2.0 connection pooling and PostgreSQL composite indexing.</p>
+    <p><a href="https://portal.example.org/engineering/weekly-briefing">Read Engineering Notes</a></p>
+    <p><small><a href="https://news.example.org/preferences">Manage preferences</a></small></p>
+  </body>
+</html>
+--==BOUNDARY_LEGIT_01==--
