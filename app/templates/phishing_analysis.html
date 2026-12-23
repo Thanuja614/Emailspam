@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Phishing, Sender & Static URL Inspection</h4>
+        <p class="text-muted-custom small mb-0">Social engineering cues, authentication headers, deceptive URLs, and attachment metadata.</p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if analysis %}
+        <a href="/reports?analysis_uuid={{ analysis.analysis_uuid }}" class="btn btn-outline-info btn-sm">Full Report</a>
+        {% endif %}
+        <a href="/analyze" class="btn btn-info text-dark fw-semibold btn-sm">Analyze New Email</a>
+    </div>
+</div>
+
+{% if analysis %}
+<div class="soc-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1">{{ analysis.subject }}</h5>
+            <div class="small text-muted-custom">
+                From: <span class="mono-code">{{ analysis.sender_name }} &lt;{{ analysis.sender_email or "N/A" }}&gt;</span> |
+                Reply-To: <span class="mono-code">{{ analysis.reply_to_email or "Same/Absent" }}</span> |
+                Return-Path: <span class="mono-code">{{ analysis.return_path_email or "Absent" }}</span>
+            </div>
+        </div>
+        <span class="badge {{ analysis.risk_level|risk_badge }} px-3 py-2">{{ analysis.risk_level }} ({{ "%.1f"|format(analysis.composite_risk_score) }}/100)</span>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">Phishing Cue Score</small>
+                <div class="fs-4 fw-bold">{{ "%.1f"|format(analysis.phishing_score) }} / 100</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">URL Threat Score</small>
+                <div class="fs-4 fw-bold">{{ "%.1f"|format(analysis.url_risk_score) }} / 100</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">Sender Anomaly Score</small>
+                <div class="fs-4 fw-bold">{{ "%.1f"|format(analysis.sender_risk_score) }} / 100</div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">Header Auth (SPF / DKIM / DMARC)</small>
+                <div class="mono-code fw-semibold mt-2">
+                    {{ analysis.auth_spf|upper }} / {{ analysis.auth_dkim|upper }} / {{ analysis.auth_dmarc|upper }}
+                </div>
+                <small class="text-muted-custom">Received hops: {{ analysis.received_hops }}</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Phishing & Social Engineering Indicators -->
+<div class="soc-card p-4 mb-4">
+    <h6 class="fw-semibold mb-3">Triggered Phishing & Social Engineering Indicators ({{ analysis.signals|length }})</h6>
+    {% if analysis.signals %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Category</th>
+                    <th>Severity</th>
+                    <th>Indicator</th>
+                    <th>Matched Evidence</th>
+                    <th>Explanation</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sig in analysis.signals %}
+                <tr>
+                    <td class="text-capitalize">{{ sig.category.replace("_", " ") }}</td>
+                    <td>
+                        <span class="badge {% if sig.severity in ['critical', 'high'] %}badge-risk-high{% elif sig.severity == 'medium' %}badge-risk-medium{% else %}badge-risk-safe{% endif %}">
+                            {{ sig.severity|upper }}
+                        </span>
+                    </td>
+                    <td class="mono-code small">{{ sig.indicator_name }}</td>
+                    <td class="mono-code small text-warning">{{ sig.matched_excerpt }}</td>
+                    <td class="small">{{ sig.explanation }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted-custom small mb-0">No phishing coercion, credential trap, or header inconsistency indicators detected.</p>
+    {% endif %}
+</div>
+
+<!-- Static URL Inspection Table (Strictly Defanged) -->
+<div class="soc-card p-4 mb-4">
+    <h6 class="fw-semibold mb-3">Extracted URLs — Safe Defanged Static Inspection ({{ analysis.urls|length }})</h6>
+    {% if analysis.urls %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Defanged URL (Non-Clickable)</th>
+                    <th>Domain</th>
+                    <th>Flags</th>
+                    <th>Risk</th>
+                    <th>Findings</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in analysis.urls %}
+                <tr>
+                    <td><code class="defanged-chip">{{ u.defanged_url }}</code></td>
+                    <td class="mono-code small">{{ u.domain }}</td>
+                    <td class="small">
+                        {% if u.has_anchor_mismatch %}<span class="badge badge-risk-high me-1">Anchor Spoof</span>{% endif %}
+                        {% if u.is_ip_literal %}<span class="badge badge-risk-high me-1">IP Literal</span>{% endif %}
+                        {% if u.is_punycode %}<span class="badge badge-risk-high me-1">Punycode</span>{% endif %}
+                        {% if u.is_shortener %}<span class="badge badge-risk-medium me-1">Shortener</span>{% endif %}
+                        {% if u.spoof_target_brand %}<span class="badge badge-risk-high me-1">Brand: {{ u.spoof_target_brand }}</span>{% endif %}
+                    </td>
+                    <td class="fw-bold">{{ "%.0f"|format(u.risk_score) }}/100</td>
+                    <td class="small">{{ u.reasons|join("; ") }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted-custom small mb-0">No HTTP/HTTPS links were found in this message.</p>
+    {% endif %}
+</div>
+
+<!-- Attachment Forensic Metadata -->
+<div class="soc-card p-4">
+    <h6 class="fw-semibold mb-3">Attachment Metadata Inspection (In-Memory Only, Never Executed)</h6>
+    {% if analysis.attachments %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Filename</th>
+                    <th>MIME Type</th>
+                    <th>Size</th>
+                    <th>Entropy</th>
+                    <th>SHA-256</th>
+                    <th>Risk</th>
+                    <th>Assessment</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for att in analysis.attachments %}
+                <tr>
+                    <td class="mono-code small fw-semibold">{{ att.filename }}</td>
+                    <td class="small">{{ att.content_type }}</td>
+                    <td class="small">{{ att.size_bytes }} B</td>
+                    <td class="small">{{ "%.2f"|format(att.shannon_entropy) }}</td>
+                    <td class="mono-code small text-truncate" style="max-width: 140px;" title="{{ att.sha256_digest }}">{{ att.sha256_digest }}</td>
+                    <td class="fw-bold">{{ "%.0f"|format(att.risk_score) }}/100</td>
+                    <td class="small">{{ att.risk_reason }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-muted-custom small mb-0">No MIME attachments present in this message.</p>
+    {% endif %}
+</div>
+{% else %}
+<div class="soc-card p-4">
+    <p class="text-muted-custom mb-0">No email analyses available yet. <a href="/analyze">Analyze an email</a> to inspect phishing indicators and URL forensics.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Analysis History</h4>
+        <p class="text-muted-custom small mb-0">Search, filter, inspect, or export your previously analyzed emails.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a
+            href="/api/v1/reports/export/csv?risk_level={{ filters.risk_level or '' }}&ml_prediction={{ filters.ml_prediction or '' }}&source_type={{ filters.source_type or '' }}&query={{ filters.query or '' }}"
+            class="btn btn-outline-info btn-sm"
+        >
+            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Export Filtered CSV
+        </a>
+        <a href="/analyze" class="btn btn-info text-dark fw-semibold btn-sm">New Scan</a>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<form method="get" action="/history" class="soc-card p-3 mb-4">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small text-muted-custom">Search Subject or Sender</label>
+            <input type="text" name="query" value="{{ filters.query or '' }}" class="form-control form-control-sm" placeholder="e.g. password, verify, invoice...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small text-muted-custom">Risk Level</label>
+            <select name="risk_level" class="form-select form-select-sm">
+                <option value="">All Risk Levels</option>
+                <option value="Safe / Low Risk" {% if filters.risk_level == 'Safe / Low Risk' %}selected{% endif %}>Safe / Low Risk</option>
+                <option value="Suspicious / Medium Risk" {% if filters.risk_level == 'Suspicious / Medium Risk' %}selected{% endif %}>Suspicious / Medium Risk</option>
+                <option value="High Risk / Potential Phishing" {% if filters.risk_level == 'High Risk / Potential Phishing' %}selected{% endif %}>High Risk / Potential Phishing</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small text-muted-custom">ML Prediction</label>
+            <select name="ml_prediction" class="form-select form-select-sm">
+                <option value="">All</option>
+                <option value="spam" {% if filters.ml_prediction == 'spam' %}selected{% endif %}>Spam</option>
+                <option value="legitimate" {% if filters.ml_prediction == 'legitimate' %}selected{% endif %}>Legitimate</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-info text-dark fw-semibold btn-sm flex-grow-1">Apply Filters</button>
+            <a href="/history" class="btn btn-outline-secondary btn-sm">Reset</a>
+        </div>
+    </div>
+</form>
+
+<div class="soc-card p-3 p-md-4">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Source</th>
+                    <th>Sender</th>
+                    <th>Subject</th>
+                    <th>ML</th>
+                    <th>Score</th>
+                    <th>Risk Level</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in history.items %}
+                <tr>
+                    <td class="small text-muted-custom text-nowrap">{{ item.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+                    <td><span class="badge text-bg-secondary">{{ item.source_type }}</span></td>
+                    <td class="small text-truncate" style="max-width: 170px;">{{ item.sender_email or "Unknown" }}</td>
+                    <td class="fw-semibold text-truncate" style="max-width: 240px;">{{ item.subject }}</td>
+                    <td class="small text-uppercase">{{ item.ml_prediction }} ({{ "%.0f"|format(item.ml_spam_probability * 100) }}%)</td>
+                    <td class="fw-bold">{{ "%.1f"|format(item.composite_risk_score) }}</td>
+                    <td><span class="badge {{ item.risk_level|risk_badge }}">{{ item.risk_level }}</span></td>
+                    <td class="text-end text-nowrap">
+                        <a href="/reports?analysis_uuid={{ item.analysis_uuid }}" class="btn btn-outline-info btn-sm py-0 px-2">Inspect</a>
+                        <button
+                            type="button"
+                            class="btn btn-outline-danger btn-sm py-0 px-2 js-delete-analysis"
+                            data-uuid="{{ item.analysis_uuid }}"
+                        >
+                            Delete
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="text-center text-muted-custom py-4">No matching email analyses found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if history.total_pages > 1 %}
+    <nav class="d-flex justify-content-between align-items-center mt-3">
+        <small class="text-muted-custom">Showing page {{ history.page }} of {{ history.total_pages }} ({{ history.total }} total)</small>
+        <div class="btn-group btn-group-sm">
+            {% if history.page > 1 %}
+            <a class="btn btn-outline-secondary" href="/history?page={{ history.page - 1 }}&risk_level={{ filters.risk_level or '' }}&ml_prediction={{ filters.ml_prediction or '' }}&query={{ filters.query or '' }}">Previous</a>
+            {% endif %}
+            {% if history.page < history.total_pages %}
+            <a class="btn btn-outline-secondary" href="/history?page={{ history.page + 1 }}&risk_level={{ filters.risk_level or '' }}&ml_prediction={{ filters.ml_prediction or '' }}&query={{ filters.query or '' }}">Next</a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/history_reports.js" defer></script>
+{% endblock %}

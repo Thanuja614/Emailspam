@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="soc-card hero-cyber-grid p-4 p-lg-5 mb-4">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+            <span class="badge badge-risk-safe px-3 py-2 mb-3">
+                <i class="bi bi-shield-check me-1"></i> Static Email Forensics & ML Threat Detection
+            </span>
+            <h1 class="display-6 fw-bold mb-3">
+                Detect Spam, Credential Phishing & Deceptive URLs Before Interaction
+            </h1>
+            <p class="lead text-muted-custom mb-4">
+                SentinelMail inspects raw email text and <span class="mono-code">.eml</span> messages statically—combining
+                TF-IDF machine learning classification, SPF/DKIM/DMARC header inspection, punycode/typosquatting URL analysis,
+                and explainable risk scoring without ever executing attachments or opening links.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+                {% if current_user %}
+                <a href="/analyze" class="btn btn-info text-dark fw-semibold px-4 py-2">
+                    <i class="bi bi-search me-1"></i> Analyze an Email
+                </a>
+                <a href="/dashboard" class="btn btn-outline-secondary px-4 py-2">
+                    <i class="bi bi-speedometer2 me-1"></i> Open Dashboard
+                </a>
+                {% else %}
+                <a href="/register" class="btn btn-info text-dark fw-semibold px-4 py-2">
+                    <i class="bi bi-person-plus me-1"></i> Create Free Analyst Account
+                </a>
+                <a href="/login" class="btn btn-outline-secondary px-4 py-2">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Sign In
+                </a>
+                {% endif %}
+                <a href="/about" class="btn btn-link text-decoration-none px-3 py-2">Architecture & ML Details</a>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="soc-card-elevated p-4">
+                <h6 class="text-uppercase text-muted-custom fw-semibold mb-3">Multi-Layer Detection Pipeline</h6>
+                <ul class="list-unstyled mb-0 d-grid gap-3">
+                    <li class="d-flex gap-3 align-items-start">
+                        <span class="kpi-icon-box flex-shrink-0"><i class="bi bi-cpu"></i></span>
+                        <div>
+                            <div class="fw-semibold">Leakage-Free ML Spam Engine</div>
+                            <small class="text-muted-custom">Compares Naive Bayes, Logistic Regression & Random Forest using TF-IDF + lexical cues.</small>
+                        </div>
+                    </li>
+                    <li class="d-flex gap-3 align-items-start">
+                        <span class="kpi-icon-box flex-shrink-0"><i class="bi bi-link-45deg"></i></span>
+                        <div>
+                            <div class="fw-semibold">Static URL & Homograph Analysis</div>
+                            <small class="text-muted-custom">Detects punycode (<span class="mono-code">xn--</span>), IP literals, anchor mismatches, and brand typosquatting—defanged safely.</small>
+                        </div>
+                    </li>
+                    <li class="d-flex gap-3 align-items-start">
+                        <span class="kpi-icon-box flex-shrink-0"><i class="bi bi-shield-exclamation"></i></span>
+                        <div>
+                            <div class="fw-semibold">Confidence vs Security Certainty</div>
+                            <small class="text-muted-custom">Explicitly separates classifier probability from forensic certainty across headers and URLs.</small>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="soc-card p-4 h-100">
+            <div class="kpi-icon-box mb-3"><i class="bi bi-envelope-check"></i></div>
+            <h5 class="fw-semibold">RFC 5322 & Attachment Safety</h5>
+            <p class="text-muted-custom small mb-0">
+                Extracts <span class="mono-code">From</span>, <span class="mono-code">Reply-To</span>, <span class="mono-code">Return-Path</span>,
+                <span class="mono-code">SPF/DKIM/DMARC</span> headers, and computes attachment SHA-256 and Shannon entropy strictly in memory.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="soc-card p-4 h-100">
+            <div class="kpi-icon-box mb-3"><i class="bi bi-exclamation-diamond"></i></div>
+            <h5 class="fw-semibold">Social Engineering Diagnostics</h5>
+            <p class="text-muted-custom small mb-0">
+                Flags account-suspension threats, credential/MFA harvesting, BEC wire lures, zero-width obfuscation, and hidden HTML traps.
+            </p>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="soc-card p-4 h-100">
+            <div class="kpi-icon-box mb-3"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+            <h5 class="fw-semibold">Audit Reports & Safe Exports</h5>
+            <p class="text-muted-custom small mb-0">
+                Generates forensic reports with prioritized remediation guidance plus formula-neutralized CSV and JSON exports.
+            </p>
+        </div>
+    </div>
+</section>
+
+{% if model_comp and model_comp.models %}
+<section class="soc-card p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <div>
+            <h5 class="fw-semibold mb-1">Registered ML Classifier Benchmarks</h5>
+            <small class="text-muted-custom">Measured strictly on holdout test split (Active: <span class="mono-code">{{ model_comp.active_algorithm }}</span>)</small>
+        </div>
+        <a href="/about" class="btn btn-outline-secondary btn-sm">Dataset & Pipeline Details</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Algorithm</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>ROC-AUC</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in model_comp.models %}
+                <tr>
+                    <td class="fw-semibold">{{ m.display_name }}</td>
+                    <td>{{ "%.2f"|format(m.accuracy * 100) }}%</td>
+                    <td>{{ "%.2f"|format(m.precision_score * 100) }}%</td>
+                    <td>{{ "%.2f"|format(m.recall_score * 100) }}%</td>
+                    <td class="fw-semibold">{{ "%.2f"|format(m.f1_score * 100) }}%</td>
+                    <td>{% if m.roc_auc is not none %}{{ "%.4f"|format(m.roc_auc) }}{% else %}N/A{% endif %}</td>
+                    <td>
+                        {% if m.is_active %}
+                        <span class="badge badge-risk-safe">Active</span>
+                        {% else %}
+                        <span class="badge text-bg-secondary">Standby</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Spam Detection Results & ML Evaluation</h4>
+        <p class="text-muted-custom small mb-0">TF-IDF + lexical feature classification breakdown and real holdout algorithm metrics.</p>
+    </div>
+    <a href="/analyze" class="btn btn-info text-dark fw-semibold btn-sm">Analyze New Email</a>
+</div>
+
+{% if analysis %}
+<div class="soc-card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <div>
+            <small class="text-muted-custom text-uppercase">Inspected Email</small>
+            <h5 class="fw-bold mb-1">{{ analysis.subject }}</h5>
+            <small class="text-muted-custom">From: {{ analysis.sender_email or "Not specified" }} • Model: <span class="mono-code">{{ analysis.ml_model_name }}</span></small>
+        </div>
+        <span class="badge {{ analysis.risk_level|risk_badge }} px-3 py-2">{{ analysis.risk_level }}</span>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom">Predicted Class</small>
+                <div class="fs-4 fw-bold text-uppercase">{{ analysis.ml_prediction }}</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom">Spam Probability</small>
+                <div class="fs-4 fw-bold">{{ "%.1f"|format(analysis.ml_spam_probability * 100) }}%</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom">Statistical Model Confidence</small>
+                <div class="fs-4 fw-bold">{{ "%.1f"|format(analysis.ml_confidence) }}%</div>
+                <small class="text-muted-custom">Security Certainty: {{ analysis.security_certainty }}</small>
+            </div>
+        </div>
+    </div>
+
+    <h6 class="fw-semibold mt-3">Top Contributing TF-IDF Terms</h6>
+    {% if analysis.top_spam_tokens %}
+    <div class="d-flex flex-wrap gap-2">
+        {% for tok in analysis.top_spam_tokens %}
+        <span class="badge {% if tok.direction == 'spam' %}badge-risk-high{% else %}badge-risk-safe{% endif %} px-3 py-2 mono-code">
+            {{ tok.token }} ({{ "%+.3f"|format(tok.weight) }})
+        </span>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted-custom small mb-0">No token attributions available (model untrained or short empty input).</p>
+    {% endif %}
+</div>
+{% else %}
+<div class="soc-card p-4 mb-4">
+    <p class="text-muted-custom mb-0">No email analyses stored yet. <a href="/analyze">Analyze an email</a> to inspect token-level spam predictions.</p>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3">Algorithm Evaluation Comparison (%)</h6>
+            {% if model_comp.models %}
+            <div style="height: 290px;"><canvas id="mlComparisonChart"></canvas></div>
+            {% else %}
+            <p class="text-muted-custom small">No trained models registered yet. Run <span class="mono-code">python scripts/train_models.py</span>.</p>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3">Holdout Test Metrics & Confusion Matrices</h6>
+            {% if model_comp.models %}
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr>
+                            <th>Model</th>
+                            <th>Acc</th>
+                            <th>Prec</th>
+                            <th>Rec</th>
+                            <th>F1</th>
+                            <th>AUC</th>
+                            <th>Confusion [TN,FP / FN,TP]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for m in model_comp.models %}
+                        <tr>
+                            <td class="fw-semibold">
+                                {{ m.algorithm_name }}
+                                {% if m.is_active %}<span class="badge badge-risk-safe ms-1">Active</span>{% endif %}
+                            </td>
+                            <td>{{ "%.2f"|format(m.accuracy * 100) }}%</td>
+                            <td>{{ "%.2f"|format(m.precision_score * 100) }}%</td>
+                            <td>{{ "%.2f"|format(m.recall_score * 100) }}%</td>
+                            <td class="fw-bold">{{ "%.2f"|format(m.f1_score * 100) }}%</td>
+                            <td>{% if m.roc_auc is not none %}{{ "%.4f"|format(m.roc_auc) }}{% else %}N/A{% endif %}</td>
+                            <td class="mono-code small">[{{ m.confusion_matrix[0][0] }}, {{ m.confusion_matrix[0][1] }}] / [{{ m.confusion_matrix[1][0] }}, {{ m.confusion_matrix[1][1] }}]</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <small class="text-muted-custom">Evaluated on {{ model_comp.models[0].test_samples }} unseen holdout samples after leakage-free deduplication.</small>
+            {% else %}
+            <p class="text-muted-custom small mb-0">No trained model metrics found.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/spam_metrics.js" defer></script>
+{% endblock %}

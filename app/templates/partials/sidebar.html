@@ -1,0 +1,69 @@
+<aside id="appSidebar" class="app-sidebar">
+    <div class="brand-header d-flex align-items-center gap-2">
+        <span class="kpi-icon-box"><i class="bi bi-shield-lock-fill"></i></span>
+        <div>
+            <div class="fw-bold text-white lh-sm">SentinelMail</div>
+            <small class="text-secondary" style="font-size: 0.72rem;">Threat Intelligence SOC</small>
+        </div>
+    </div>
+
+    <nav class="nav flex-column py-3 flex-grow-1">
+        <div class="px-3 mb-1 text-uppercase text-secondary fw-semibold" style="font-size: 0.7rem;">Overview</div>
+        <a class="nav-link {% if active_page == 'landing' %}active{% endif %}" href="/">
+            <i class="bi bi-house-door"></i> Home
+        </a>
+        {% if current_user %}
+        <a class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" href="/dashboard">
+            <i class="bi bi-speedometer2"></i> Main Dashboard
+        </a>
+
+        <div class="px-3 mt-3 mb-1 text-uppercase text-secondary fw-semibold" style="font-size: 0.7rem;">Threat Analysis</div>
+        <a class="nav-link {% if active_page == 'analyze' %}active{% endif %}" href="/analyze">
+            <i class="bi bi-envelope-exclamation"></i> Analyze Email
+        </a>
+        <a class="nav-link {% if active_page == 'spam_results' %}active{% endif %}" href="/spam-results">
+            <i class="bi bi-cpu"></i> Spam ML Metrics
+        </a>
+        <a class="nav-link {% if active_page == 'phishing_analysis' %}active{% endif %}" href="/phishing-analysis">
+            <i class="bi bi-bug"></i> Phishing & URLs
+        </a>
+
+        <div class="px-3 mt-3 mb-1 text-uppercase text-secondary fw-semibold" style="font-size: 0.7rem;">Forensics</div>
+        <a class="nav-link {% if active_page == 'history' %}active{% endif %}" href="/history">
+            <i class="bi bi-clock-history"></i> Analysis History
+        </a>
+        <a class="nav-link {% if active_page == 'reports' %}active{% endif %}" href="/reports">
+            <i class="bi bi-file-earmark-bar-graph"></i> Reports & Export
+        </a>
+        {% if current_user.is_admin %}
+        <div class="px-3 mt-3 mb-1 text-uppercase text-secondary fw-semibold" style="font-size: 0.7rem;">Governance</div>
+        <a class="nav-link {% if active_page == 'admin' %}active{% endif %}" href="/admin">
+            <i class="bi bi-sliders2-vertical"></i> Admin Console
+        </a>
+        {% endif %}
+        {% else %}
+        <a class="nav-link {% if active_page == 'login' %}active{% endif %}" href="/login">
+            <i class="bi bi-box-arrow-in-right"></i> Sign In
+        </a>
+        <a class="nav-link {% if active_page == 'register' %}active{% endif %}" href="/register">
+            <i class="bi bi-person-plus"></i> Register
+        </a>
+        {% endif %}
+
+        <div class="px-3 mt-3 mb-1 text-uppercase text-secondary fw-semibold" style="font-size: 0.7rem;">Platform</div>
+        <a class="nav-link {% if active_page == 'about' %}active{% endif %}" href="/about">
+            <i class="bi bi-info-circle"></i> About & Methods
+        </a>
+        <a class="nav-link {% if active_page == 'contact' %}active{% endif %}" href="/contact">
+            <i class="bi bi-chat-square-text"></i> Contact Team
+        </a>
+    </nav>
+
+    <div class="p-3 border-top border-secondary-subtle small text-secondary">
+        <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-lock-fill text-info"></i>
+            <span>Static Sandbox Mode</span>
+        </div>
+        <div style="font-size: 0.72rem;" class="mt-1">Zero attachment execution or auto-navigation.</div>
+    </div>
+</aside>

@@ -1,0 +1,64 @@
+/* Cybersecurity SaaS Color Tokens — Persistent Dark & Light Theme Support */
+
+:root,
+[data-theme="dark"] {
+    --bg-canvas: #090e1a;
+    --bg-surface: #111827;
+    --bg-surface-elevated: #172136;
+    --bg-sidebar: #0b1220;
+    --bg-input: #0f172a;
+    --bg-code: #080d17;
+    --border-subtle: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.28);
+
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    --accent-primary: #38bdf8;
+    --accent-primary-hover: #0ea5e9;
+    --accent-secondary: #6366f1;
+    --accent-soft: rgba(56, 189, 248, 0.14);
+
+    --risk-safe: #10b981;
+    --risk-safe-bg: rgba(16, 185, 129, 0.14);
+    --risk-medium: #f59e0b;
+    --risk-medium-bg: rgba(245, 158, 11, 0.15);
+    --risk-high: #ef4444;
+    --risk-high-bg: rgba(239, 68, 68, 0.16);
+
+    --chart-grid: rgba(148, 163, 184, 0.12);
+    --chart-text: #cbd5e1;
+    --shadow-card: 0 10px 30px -12px rgba(2, 6, 23, 0.65);
+}
+
+[data-theme="light"] {
+    --bg-canvas: #f1f5f9;
+    --bg-surface: #ffffff;
+    --bg-surface-elevated: #f8fafc;
+    --bg-sidebar: #0f172a;
+    --bg-input: #ffffff;
+    --bg-code: #f8fafc;
+    --border-subtle: rgba(15, 23, 42, 0.10);
+    --border-strong: rgba(15, 23, 42, 0.20);
+
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+
+    --accent-primary: #0284c7;
+    --accent-primary-hover: #0369a1;
+    --accent-secondary: #4f46e5;
+    --accent-soft: rgba(2, 132, 199, 0.10);
+
+    --risk-safe: #059669;
+    --risk-safe-bg: rgba(5, 150, 105, 0.12);
+    --risk-medium: #d97706;
+    --risk-medium-bg: rgba(217, 119, 6, 0.14);
+    --risk-high: #dc2626;
+    --risk-high-bg: rgba(220, 38, 38, 0.12);
+
+    --chart-grid: rgba(15, 23, 42, 0.08);
+    --chart-text: #334155;
+    --shadow-card: 0 8px 24px -10px rgba(15, 23, 42, 0.10);
+}

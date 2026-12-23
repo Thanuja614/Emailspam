@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="soc-card p-4 p-md-5">
+            <h3 class="fw-bold mb-1">Contact Security Operations & Support</h3>
+            <p class="text-muted-custom small mb-4">
+                Report a false positive, flag a new phishing campaign pattern, or inquire about enterprise deployment.
+            </p>
+
+            <form method="post" action="/contact">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="name" class="form-label fw-semibold">Full Name</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="name"
+                            name="name"
+                            value="{{ current_user.full_name if current_user else '' }}"
+                            required
+                            minlength="2"
+                        >
+                    </div>
+                    <div class="col-md-6">
+                        <label for="email" class="form-label fw-semibold">Email Address</label>
+                        <input
+                            type="email"
+                            class="form-control"
+                            id="email"
+                            name="email"
+                            value="{{ current_user.email if current_user else '' }}"
+                            required
+                        >
+                    </div>
+                    <div class="col-md-7">
+                        <label for="subject" class="form-label fw-semibold">Subject</label>
+                        <input type="text" class="form-control" id="subject" name="subject" required minlength="3" placeholder="False positive inquiry or threat report">
+                    </div>
+                    <div class="col-md-5">
+                        <label for="category" class="form-label fw-semibold">Category</label>
+                        <select id="category" name="category" class="form-select">
+                            <option value="general">General Inquiry</option>
+                            <option value="security_report">Phishing / Threat Report</option>
+                            <option value="false_positive">False Positive Feedback</option>
+                            <option value="bug_report">Bug Report</option>
+                            <option value="enterprise">Enterprise Deployment</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label for="message" class="form-label fw-semibold">Message</label>
+                        <textarea id="message" name="message" class="form-control" rows="5" required minlength="10" placeholder="Provide non-sensitive details about your inquiry..."></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-info text-dark fw-semibold px-4 py-2 mt-4">
+                    <i class="bi bi-send me-1"></i> Submit Inquiry
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

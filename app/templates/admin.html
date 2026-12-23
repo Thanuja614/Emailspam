@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Admin Operations Console</h4>
+        <p class="text-muted-custom small mb-0">System monitoring, user governance, ML model switching, global detections, and audit stream.</p>
+    </div>
+    <span class="badge badge-risk-safe px-3 py-2">
+        DB: {{ admin_data.monitoring.database_dialect|upper }} ({{ "Healthy" if admin_data.monitoring.database_healthy else "Degraded" }})
+    </span>
+</div>
+
+<!-- Monitoring Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-2">
+        <div class="soc-card p-3">
+            <small class="text-muted-custom">Users (Active)</small>
+            <div class="fs-4 fw-bold">{{ admin_data.monitoring.total_users }} ({{ admin_data.monitoring.active_users }})</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="soc-card p-3">
+            <small class="text-muted-custom">Total Scans</small>
+            <div class="fs-4 fw-bold">{{ admin_data.monitoring.total_analyses }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="soc-card p-3">
+            <small class="text-muted-custom">High Risk</small>
+            <div class="fs-4 fw-bold text-danger">{{ admin_data.monitoring.high_risk_analyses }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="soc-card p-3">
+            <small class="text-muted-custom">Avg Latency</small>
+            <div class="fs-4 fw-bold">{{ admin_data.monitoring.avg_processing_ms }} ms</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="soc-card p-3">
+            <small class="text-muted-custom">Open Inquiries</small>
+            <div class="fs-4 fw-bold text-warning">{{ admin_data.monitoring.open_inquiries }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-2">
+        <div class="soc-card p-3">
+            <small class="text-muted-custom">Uptime</small>
+            <div class="fs-4 fw-bold">{{ admin_data.monitoring.uptime_seconds }}s</div>
+        </div>
+    </div>
+</div>
+
+<!-- User Management -->
+<div class="soc-card p-4 mb-4">
+    <h6 class="fw-semibold mb-3">User Governance</h6>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Username</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Last Login</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in admin_data.users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td class="fw-semibold">{{ u.username }}</td>
+                    <td class="small">{{ u.email }}</td>
+                    <td><span class="badge {% if u.role == 'admin' %}text-bg-info{% else %}text-bg-secondary{% endif %}">{{ u.role }}</span></td>
+                    <td><span class="badge {% if u.is_active %}badge-risk-safe{% else %}badge-risk-high{% endif %}">{{ "Active" if u.is_active else "Suspended" }}</span></td>
+                    <td class="small text-muted-custom">{{ u.last_login_at.strftime("%Y-%m-%d %H:%M") if u.last_login_at else "Never" }}</td>
+                    <td class="text-end text-nowrap">
+                        {% if u.id != current_user.id %}
+                        <button
+                            type="button"
+                            class="btn btn-outline-info btn-sm py-0 px-2 js-toggle-user-role"
+                            data-user-id="{{ u.id }}"
+                            data-next-role="{{ 'user' if u.role == 'admin' else 'admin' }}"
+                        >
+                            {{ "Demote" if u.role == "admin" else "Promote Admin" }}
+                        </button>
+                        <button
+                            type="button"
+                            class="btn btn-outline-warning btn-sm py-0 px-2 js-toggle-user-active"
+                            data-user-id="{{ u.id }}"
+                            data-next-active="{{ 'false' if u.is_active else 'true' }}"
+                        >
+                            {{ "Suspend" if u.is_active else "Activate" }}
+                        </button>
+                        {% else %}
+                        <small class="text-muted-custom">Current Session</small>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ML Model Registry -->
+<div class="soc-card p-4 mb-4">
+    <h6 class="fw-semibold mb-3">ML Model Registry & Integrity Checksums</h6>
+    {% if admin_data.models %}
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Algorithm</th>
+                    <th>Acc</th>
+                    <th>F1</th>
+                    <th>ROC-AUC</th>
+                    <th>SHA-256</th>
+                    <th>Status</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in admin_data.models %}
+                <tr>
+                    <td class="fw-semibold">{{ m.display_name }}</td>
+                    <td>{{ "%.2f"|format(m.accuracy * 100) }}%</td>
+                    <td>{{ "%.2f"|format(m.f1_score * 100) }}%</td>
+                    <td>{% if m.roc_auc is not none %}{{ "%.4f"|format(m.roc_auc) }}{% else %}N/A{% endif %}</td>
+                    <td class="mono-code small">{{ m.artifact_sha256[:16] }}...</td>
+                    <td>{% if m.is_active %}<span class="badge badge-risk-safe">Active</span>{% else %}<span class="badge text-bg-secondary">Standby</span>{% endif %}</td>
+                    <td class="text-end">
+                        {% if not m.is_active %}
+                        <button type="button" class="btn btn-outline-info btn-sm py-0 px-2 js-activate-model" data-algorithm="{{ m.algorithm_name }}">Activate</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="small text-muted-custom mb-0">No trained ML models found in registry.</p>
+    {% endif %}
+</div>
+
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3">Recent Security Audit Stream</h6>
+            <div class="table-responsive" style="max-height: 300px;">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for log in admin_data.recent_audit_logs %}
+                        <tr>
+                            <td class="small text-muted-custom">{{ log.created_at.strftime("%m-%d %H:%M") }}</td>
+                            <td class="small fw-semibold">{{ log.actor_username }}</td>
+                            <td class="mono-code small">{{ log.action }}</td>
+                            <td><span class="badge {% if log.status == 'success' %}badge-risk-safe{% else %}badge-risk-high{% endif %}">{{ log.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3">Contact Inquiries Triage</h6>
+            <div class="table-responsive" style="max-height: 300px;">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>From</th><th>Subject</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for c in admin_data.contact_inquiries %}
+                        <tr>
+                            <td class="small">{{ c.name }}<br><span class="text-muted-custom">{{ c.email }}</span></td>
+                            <td class="small">{{ c.subject }}</td>
+                            <td>
+                                <select class="form-select form-select-sm js-triage-contact" data-inquiry-id="{{ c.id }}">
+                                    <option value="open" {% if c.status == 'open' %}selected{% endif %}>open</option>
+                                    <option value="in_review" {% if c.status == 'in_review' %}selected{% endif %}>in_review</option>
+                                    <option value="resolved" {% if c.status == 'resolved' %}selected{% endif %}>resolved</option>
+                                </select>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="3" class="text-muted-custom small">No contact inquiries yet.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/admin.js" defer></script>
+{% endblock %}

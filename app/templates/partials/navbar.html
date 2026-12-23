@@ -1,0 +1,31 @@
+<header class="app-topbar d-flex align-items-center justify-content-between gap-2 no-print">
+    <div class="d-flex align-items-center gap-2">
+        <button id="sidebarToggleBtn" class="btn btn-outline-secondary btn-sm d-lg-none" type="button" aria-label="Toggle menu">
+            <i class="bi bi-list"></i>
+        </button>
+        <span class="fw-semibold d-none d-sm-inline">{{ page_title.split(" — ")[0] }}</span>
+    </div>
+
+    <div class="d-flex align-items-center gap-2">
+        <button id="themeToggleBtn" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" type="button">
+            <i id="themeToggleIcon" class="bi bi-sun-fill"></i>
+            <span id="themeToggleLabel" class="d-none d-md-inline">Light Mode</span>
+        </button>
+
+        {% if current_user %}
+        <span class="badge rounded-pill text-bg-secondary px-3 py-2">
+            <i class="bi bi-person-badge me-1"></i>{{ current_user.username }}
+            {% if current_user.is_admin %}<span class="ms-1 badge text-bg-info">ADMIN</span>{% endif %}
+        </span>
+        <form method="post" action="/logout" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-box-arrow-right"></i> <span class="d-none d-md-inline">Logout</span>
+            </button>
+        </form>
+        {% else %}
+        <a href="/login" class="btn btn-outline-info btn-sm">Sign In</a>
+        <a href="/register" class="btn btn-info btn-sm text-dark fw-semibold">Get Started</a>
+        {% endif %}
+    </div>
+</header>

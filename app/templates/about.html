@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="soc-card p-4 p-lg-5 mb-4">
+    <h3 class="fw-bold mb-2">About SentinelMail Architecture & Methodology</h3>
+    <p class="text-muted-custom mb-4">
+        Built with FastAPI, SQLAlchemy 2.0, Scikit-learn, NLTK, Argon2id authentication, and static email forensics
+        to provide transparent, explainable spam and phishing decision support.
+    </p>
+
+    <div class="row g-4">
+        <div class="col-md-6">
+            <h6 class="fw-semibold text-info">1. Leakage-Free Machine Learning Pipeline</h6>
+            <p class="small text-muted-custom">
+                Raw email corpora (Apache SpamAssassin public corpus, UCI SMS Spam Collection under CC BY 4.0,
+                and open-licensed phishing/spam corpora under CC BY-SA 4.0) undergo missing-value cleanup and
+                SHA-256 deduplication <strong>before</strong> stratified train/test splitting. TF-IDF n-grams
+                and MinMax-scaled lexical signals are fitted strictly inside Scikit-learn Pipelines on the training split.
+            </p>
+        </div>
+        <div class="col-md-6">
+            <h6 class="fw-semibold text-info">2. Model Confidence vs Security Certainty</h6>
+            <p class="small text-muted-custom">
+                A text classifier's statistical probability only measures textual similarity to training samples—it
+                cannot verify domain ownership or payload safety. SentinelMail keeps statistical ML confidence
+                separate from forensic security certainty, allowing deterministic overrides when DMARC fails,
+                links spoof brands, or double-extension executables appear.
+            </p>
+        </div>
+        <div class="col-md-6">
+            <h6 class="fw-semibold text-info">3. Static Security Isolation</h6>
+            <p class="small text-muted-custom">
+                Uploaded <span class="mono-code">.eml</span> streams are validated against binary magic signatures
+                and bounded MIME depths. Attachments are inspected strictly in memory for SHA-256, entropy, and
+                extension masking. Extracted links are stored and presented defanged (<span class="mono-code">hxxp://</span>)
+                with zero outbound HTTP/DNS probes.
+            </p>
+        </div>
+        <div class="col-md-6">
+            <h6 class="fw-semibold text-info">4. Production Portability & Hardening</h6>
+            <p class="small text-muted-custom">
+                Runs on SQLite locally and PostgreSQL in production, protected by Argon2id password hashing,
+                timed HMAC session cookies, session-bound CSRF validation, sliding-window rate limiting,
+                Bleach HTML neutralization, and formula-safe CSV exports.
+            </p>
+        </div>
+    </div>
+</div>
+
+{% if model_comp and model_comp.models %}
+<div class="soc-card p-4">
+    <h5 class="fw-semibold mb-3">Verified Model Evaluation Summary</h5>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th>Algorithm</th>
+                    <th>Train / Test Split</th>
+                    <th>Accuracy</th>
+                    <th>Precision</th>
+                    <th>Recall</th>
+                    <th>F1-Score</th>
+                    <th>ROC-AUC</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in model_comp.models %}
+                <tr>
+                    <td class="fw-semibold">{{ m.display_name }}</td>
+                    <td class="small">{{ m.train_samples }} / {{ m.test_samples }}</td>
+                    <td>{{ "%.2f"|format(m.accuracy * 100) }}%</td>
+                    <td>{{ "%.2f"|format(m.precision_score * 100) }}%</td>
+                    <td>{{ "%.2f"|format(m.recall_score * 100) }}%</td>
+                    <td class="fw-bold">{{ "%.2f"|format(m.f1_score * 100) }}%</td>
+                    <td>{% if m.roc_auc is not none %}{{ "%.4f"|format(m.roc_auc) }}{% else %}N/A{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

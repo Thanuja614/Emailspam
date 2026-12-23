@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Email Threat Analyzer</h4>
+        <p class="text-muted-custom small mb-0">
+            Submit pasted email headers/content or upload an untrusted <span class="mono-code">.eml</span> file for safe static inspection.
+        </p>
+    </div>
+    <button id="loadPhishSampleBtn" type="button" class="btn btn-outline-warning btn-sm">
+        <i class="bi bi-lightning-charge me-1"></i> Load Phishing Test Sample
+    </button>
+</div>
+
+<div id="analysisLoadingOverlay" class="alert alert-info d-none align-items-center gap-3">
+    <div class="spinner-border spinner-border-sm" role="status"></div>
+    <span>Running RFC 5322 parser, TF-IDF spam classifier, static URL inspection, and risk scoring...</span>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3"><i class="bi bi-clipboard-data me-2 text-info"></i>Paste Email Content or Full Headers</h6>
+            <form id="rawEmailForm">
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label for="optionalSenderInput" class="form-label small text-muted-custom">Sender Header (optional if in raw text)</label>
+                        <input id="optionalSenderInput" type="text" class="form-control form-control-sm" placeholder='"Support" <alert@example.com>'>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="optionalSubjectInput" class="form-label small text-muted-custom">Subject (optional if in raw text)</label>
+                        <input id="optionalSubjectInput" type="text" class="form-control form-control-sm" placeholder="Account Verification Notice">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label for="rawEmailInput" class="form-label small text-muted-custom">Raw Email Text / RFC 5322 Headers + Body</label>
+                    <textarea id="rawEmailInput" class="form-control mono-code" rows="11" placeholder="Paste full raw email headers and body, or plain message text..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-info text-dark fw-semibold js-analyze-submit">
+                    <i class="bi bi-shield-shaded me-1"></i> Analyze Pasted Content
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="soc-card p-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <h6 class="fw-semibold mb-3"><i class="bi bi-file-earmark-arrow-up me-2 text-info"></i>Upload <span class="mono-code">.eml</span> File</h6>
+                <form id="emlUploadForm">
+                    <div id="emlDropzone" class="eml-dropzone mb-3">
+                        <i class="bi bi-cloud-upload fs-1 text-info d-block mb-2"></i>
+                        <div class="fw-semibold">Drop .eml file here or click to browse</div>
+                        <small class="text-muted-custom d-block mt-1">Max {{ max_upload_mb }} MB • Binary magic-byte & MIME-depth protected</small>
+                        <div id="selectedEmlName" class="small text-info mt-2 fw-semibold"></div>
+                        <input id="emlFileInput" type="file" accept=".eml" class="d-none">
+                    </div>
+                    <button type="submit" class="btn btn-outline-info w-100 fw-semibold js-analyze-submit">
+                        <i class="bi bi-cpu me-1"></i> Parse & Scan .eml File
+                    </button>
+                </form>
+            </div>
+            <div class="soc-card-elevated p-3 mt-3 small text-muted-custom">
+                <div class="fw-semibold text-info mb-1"><i class="bi bi-lock me-1"></i>Security Isolation Guarantees</div>
+                <ul class="mb-0 ps-3">
+                    <li>Attachments are hashed & entropy-checked purely in RAM—never saved or executed.</li>
+                    <li>Extracted URLs are never fetched or resolved over the network.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Live Result Summary Panel -->
+<div id="analysisResultPanel" class="soc-card p-4 d-none">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h5 class="fw-bold mb-1">Analysis Verdict</h5>
+            <div id="resSummary" class="small text-muted-custom"></div>
+        </div>
+        <span id="resRiskLevel" class="badge fs-6 px-3 py-2"></span>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">Composite Risk Score</small>
+                <div id="resCompositeScore" class="fs-4 fw-bold"></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">ML Spam Classification</small>
+                <div id="resMlPrediction" class="fs-6 fw-bold mt-1"></div>
+                <small id="resMlConfidence" class="text-muted-custom"></small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">Phishing / URL Scores</small>
+                <div class="small mt-1">Phishing: <strong id="resPhishScore"></strong></div>
+                <div class="small">URL Risk: <strong id="resUrlScore"></strong></div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="soc-card-elevated p-3">
+                <small class="text-muted-custom d-block">Security Certainty</small>
+                <div id="resCertainty" class="fw-bold small mt-1"></div>
+                <small id="resSenderAuth" class="mono-code text-muted-custom d-block mt-1"></small>
+            </div>
+        </div>
+    </div>
+
+    <div class="alert alert-secondary py-2 px-3 small mb-4">
+        <strong>Confidence vs Certainty Note:</strong> <span id="resCertaintyNote"></span>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-6">
+            <h6 class="fw-semibold">Triggered Threat Indicators</h6>
+            <ul id="resSignalsList" class="list-group list-group-flush small"></ul>
+        </div>
+        <div class="col-lg-6">
+            <h6 class="fw-semibold">Extracted URLs (Defanged Safe View)</h6>
+            <ul id="resUrlsList" class="list-group list-group-flush small"></ul>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <a id="resFullReportLink" href="/reports" class="btn btn-info text-dark fw-semibold btn-sm">Open Full Forensic Report</a>
+        <a id="resPhishDeepLink" href="/phishing-analysis" class="btn btn-outline-secondary btn-sm">Phishing & URL Deep Dive</a>
+        <a id="resSpamDeepLink" href="/spam-results" class="btn btn-outline-secondary btn-sm">Spam ML Explanation</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/analyzer.js" defer></script>
+{% endblock %}

@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block content %}
+<div id="dashboardRoot">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h4 class="fw-bold mb-1">Threat Intelligence Dashboard</h4>
+            <p class="text-muted-custom small mb-0">Live email security telemetry, risk breakdown, and recent scans.</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/analyze" class="btn btn-info text-dark fw-semibold btn-sm px-3">
+                <i class="bi bi-plus-circle me-1"></i> New Email Analysis
+            </a>
+            <a href="/api/v1/reports/export/csv" class="btn btn-outline-secondary btn-sm px-3">
+                <i class="bi bi-download me-1"></i> Export CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- KPI Summary Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="soc-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted-custom text-uppercase fw-semibold">Total Analyzed</small>
+                        <div class="fs-3 fw-bold mt-1">{{ summary.kpis.total_analyzed }}</div>
+                    </div>
+                    <span class="kpi-icon-box"><i class="bi bi-envelope-paper"></i></span>
+                </div>
+                <small class="text-muted-custom">Avg Risk Score: {{ summary.kpis.avg_risk_score }}/100</small>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="soc-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted-custom text-uppercase fw-semibold">Spam Detected</small>
+                        <div class="fs-3 fw-bold mt-1 text-warning">{{ summary.kpis.spam_detected }}</div>
+                    </div>
+                    <span class="kpi-icon-box text-warning"><i class="bi bi-funnel"></i></span>
+                </div>
+                <small class="text-muted-custom">Classified as ML spam</small>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="soc-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted-custom text-uppercase fw-semibold">High Risk / Phishing</small>
+                        <div class="fs-3 fw-bold mt-1 text-danger">{{ summary.kpis.phishing_high_risk }}</div>
+                    </div>
+                    <span class="kpi-icon-box text-danger"><i class="bi bi-shield-x"></i></span>
+                </div>
+                <small class="text-muted-custom">Medium risk: {{ summary.kpis.suspicious_medium_risk }}</small>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="soc-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <small class="text-muted-custom text-uppercase fw-semibold">Legitimate / Safe</small>
+                        <div class="fs-3 fw-bold mt-1 text-success">{{ summary.kpis.legitimate_emails }}</div>
+                    </div>
+                    <span class="kpi-icon-box text-success"><i class="bi bi-shield-check"></i></span>
+                </div>
+                <small class="text-muted-custom">Cleared low-risk messages</small>
+            </div>
+        </div>
+    </div>
+
+    {% if summary.kpis.total_analyzed == 0 %}
+    <div class="soc-card p-4 mb-4 text-center">
+        <i class="bi bi-inbox fs-1 text-info mb-2 d-block"></i>
+        <h5 class="fw-semibold">No Emails Analyzed Yet</h5>
+        <p class="text-muted-custom small mb-3">
+            Paste raw email content or upload an <span class="mono-code">.eml</span> file to populate your dashboard telemetry and risk distribution charts.
+        </p>
+        <a href="/analyze" class="btn btn-info text-dark fw-semibold btn-sm px-4">Analyze First Email</a>
+    </div>
+    {% endif %}
+
+    <!-- Interactive Charts Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-lg-8">
+            <div class="soc-card p-3 p-md-4 h-100">
+                <h6 class="fw-semibold mb-3">14-Day Detection Trend</h6>
+                <div style="height: 270px;"><canvas id="dailyTrendChart"></canvas></div>
+            </div>
+        </div>
+        <div class="col-lg-4">
+            <div class="soc-card p-3 p-md-4 h-100">
+                <h6 class="fw-semibold mb-3">Risk Distribution</h6>
+                <div style="height: 270px;"><canvas id="riskDistributionChart"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-5">
+            <div class="soc-card p-3 p-md-4 h-100">
+                <h6 class="fw-semibold mb-3">Top Threat Indicator Categories</h6>
+                <div style="height: 250px;"><canvas id="threatCategoriesChart"></canvas></div>
+            </div>
+        </div>
+        <div class="col-lg-7">
+            <div class="soc-card p-3 p-md-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-semibold mb-0">Recent Analysis History</h6>
+                    <a href="/history" class="small text-decoration-none">View All</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Subject</th>
+                                <th>Sender</th>
+                                <th>Score</th>
+                                <th>Risk Level</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in summary.recent_analyses %}
+                            <tr>
+                                <td class="text-truncate" style="max-width: 210px;">{{ item.subject }}</td>
+                                <td class="small text-muted-custom text-truncate" style="max-width: 150px;">{{ item.sender_email or item.source_type }}</td>
+                                <td class="fw-semibold">{{ "%.1f"|format(item.composite_risk_score) }}</td>
+                                <td><span class="badge {{ item.risk_level|risk_badge }}">{{ item.risk_level }}</span></td>
+                                <td class="text-end">
+                                    <a href="/reports?analysis_uuid={{ item.analysis_uuid }}" class="btn btn-outline-info btn-sm py-0 px-2">Report</a>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="5" class="text-center text-muted-custom py-3">No recent records yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="/static/js/dashboard.js" defer></script>
+{% endblock %}
