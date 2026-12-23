@@ -58,3 +58,35 @@ def test_analyze_text_eml_and_ownership_isolation(client: TestClient) -> None:
     # Missing UUID returns 404
     missing = client.get("/api/v1/analysis/00000000-0000-0000-0000-000000000000")
     assert missing.status_code == 404
+
+
+def test_batch_eml_upload_isolates_invalid_files_and_caps_count(client: TestClient) -> None:
+    headers = create_and_login_user(client, username="batch_user", email="batch@example.com")
+    phish_bytes = (SAMPLES_DIR / "phishing_credential_trap.eml").read_bytes()
+    legit_bytes = (SAMPLES_DIR / "legit_newsletter.eml").read_bytes()
+
+    # Mix 2 valid .eml files with 1 disguised executable to confirm partial isolation.
+    batch_resp = client.post(
+        "/api/v1/analysis/batch",
+        headers=headers,
+        files=[
+            ("files", ("phishing_credential_trap.eml", phish_bytes, "message/rfc822")),
+            ("files", ("legit_newsletter.eml", legit_bytes, "message/rfc822")),
+            ("files", ("bad.eml", b"MZ\x90\x00not-an-email", "message/rfc822")),
+        ],
+    )
+    assert batch_resp.status_code == 201
+    body = batch_resp.json()
+    assert body["total_submitted"] == 3
+    assert body["succeeded"] == 2
+    assert body["failed"] == 1
+    assert body["high_risk_count"] >= 1
+    assert body["items"][2]["status"] == "error"
+
+    # Submitting more than 10 files in a single batch must be rejected cleanly.
+    too_many = [
+        ("files", (f"m{i}.eml", legit_bytes, "message/rfc822")) for i in range(11)
+    ]
+    cap_resp = client.post("/api/v1/analysis/batch", headers=headers, files=too_many)
+    assert cap_resp.status_code == 400
+

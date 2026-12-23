@@ -14,11 +14,21 @@ from app.api.deps import (
 )
 from app.config import Settings, get_settings
 from app.database import get_db
-from app.exceptions import UploadSecurityError
-from app.schemas.analysis import EmailAnalysisDetailOut, RawEmailAnalyzeRequest
+from app.exceptions import ESPDException, UploadSecurityError
+from app.schemas.analysis import (
+    BatchEmlAnalyzeResponse,
+    BatchEmlResultItemOut,
+    EmailAnalysisDetailOut,
+    RawEmailAnalyzeRequest,
+)
+from app.security.sanitizer import sanitize_filename
 from app.security.upload_guard import validate_eml_upload
 from app.services.analysis_orchestrator import AnalysisOrchestrator
 from app.services.report_service import ReportService
+from app.services.risk_scorer import RISK_HIGH
+
+
+MAX_BATCH_EML_FILES = 10
 
 
 router = APIRouter(prefix="/analysis", tags=["Email Analysis"])
@@ -82,6 +92,72 @@ async def analyze_eml_file(
         payload=raw_bytes,
         safe_filename=safe_name,
         ip_address=get_client_ip(request),
+    )
+
+
+@router.post(
+    "/batch",
+    response_model=BatchEmlAnalyzeResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(verify_api_csrf), Depends(enforce_analysis_rate_limit)],
+    summary="Analyze up to 10 uploaded .eml files in a single static scan batch",
+)
+async def analyze_eml_batch(
+    request: Request,
+    files: list[UploadFile] = File(...),
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> BatchEmlAnalyzeResponse:
+    if not files:
+        raise UploadSecurityError("At least one .eml file must be provided.")
+    if len(files) > MAX_BATCH_EML_FILES:
+        raise UploadSecurityError(
+            f"Batch upload is capped at {MAX_BATCH_EML_FILES} .eml files per request."
+        )
+
+    orchestrator = AnalysisOrchestrator()
+    client_ip = get_client_ip(request)
+    items: list[BatchEmlResultItemOut] = []
+    succeeded = 0
+    failed = 0
+    high_risk_count = 0
+
+    for upload in files:
+        display_name = sanitize_filename(upload.filename, fallback="unknown.eml")
+        try:
+            raw_bytes = await upload.read(settings.MAX_EML_UPLOAD_BYTES + 1)
+            safe_name = validate_eml_upload(
+                filename=upload.filename,
+                payload=raw_bytes,
+                max_bytes=settings.MAX_EML_UPLOAD_BYTES,
+            )
+            detail = orchestrator.analyze_eml_bytes(
+                db,
+                user=ctx.user,
+                payload=raw_bytes,
+                safe_filename=safe_name,
+                ip_address=client_ip,
+            )
+            succeeded += 1
+            if detail.risk_level == RISK_HIGH:
+                high_risk_count += 1
+            items.append(
+                BatchEmlResultItemOut(filename=safe_name, status="ok", analysis=detail)
+            )
+        except ESPDException as exc:
+            # Isolate per-file validation failures so valid files in the batch still complete.
+            failed += 1
+            items.append(
+                BatchEmlResultItemOut(filename=display_name, status="error", error=exc.message)
+            )
+
+    return BatchEmlAnalyzeResponse(
+        total_submitted=len(files),
+        succeeded=succeeded,
+        failed=failed,
+        high_risk_count=high_risk_count,
+        items=items,
     )
 
 

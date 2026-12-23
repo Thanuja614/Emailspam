@@ -117,3 +117,23 @@ class EmailAnalysisDetailOut(EmailAnalysisSummaryOut):
     urls: list[UrlIndicatorOut] = Field(default_factory=list)
     attachments: list[AttachmentIndicatorOut] = Field(default_factory=list)
     signals: list[ThreatSignalOut] = Field(default_factory=list)
+
+
+class BatchEmlResultItemOut(BaseModel):
+    """Per-file outcome returned from batch .eml scanning."""
+
+    filename: str
+    status: str  # "ok" | "error"
+    analysis: EmailAnalysisDetailOut | None = None
+    error: str | None = None
+
+
+class BatchEmlAnalyzeResponse(BaseModel):
+    """Aggregated summary and item details for multi-file .eml batch analysis."""
+
+    total_submitted: int
+    succeeded: int
+    failed: int
+    high_risk_count: int
+    items: list[BatchEmlResultItemOut]
+
