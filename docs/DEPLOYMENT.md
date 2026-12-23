@@ -23,11 +23,15 @@
    python scripts/download_datasets.py
    python scripts/train_models.py
    ```
-5. Optionally seed an initial admin account and sample analyses:
+5. Apply Alembic schema migrations (optional for PostgreSQL/existing DBs; `init_db()` also initializes tables cleanly):
+   ```bash
+   alembic upgrade head
+   ```
+6. Optionally seed an initial admin account and sample analyses:
    ```bash
    python scripts/seed_data.py
    ```
-6. Start the ASGI server:
+7. Start the ASGI server:
    ```bash
    uvicorn app.main:app --host 127.0.0.1 --port 8000
    ```

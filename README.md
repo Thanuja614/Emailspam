@@ -63,6 +63,7 @@ Open `http://127.0.0.1:8000` for the Web UI or `http://127.0.0.1:8000/docs` for 
 
 ```bash
 pytest -v
+python scripts/scan_eml.py data/samples --json
 python scripts/project_metrics.py
 ```
 
@@ -72,6 +73,8 @@ python scripts/project_metrics.py
 
 ```text
 email-spam-phishing-detector/
+├── .github/workflows/ci.yml # GitHub Actions CI matrix (Python 3.11 & 3.13)
+├── alembic/            # SQLAlchemy Alembic schema migrations (SQLite & PostgreSQL)
 ├── app/
 │   ├── api/            # Versioned /api/v1 REST routers & dependencies
 │   ├── ml/             # Dataset loader, TF-IDF FeatureUnion, trainer, registry, predictor

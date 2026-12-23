@@ -2,6 +2,15 @@
 
 All notable changes to the **Intelligent Email Spam and Phishing Detection System** are documented in this file.
 
+## [1.1.0] - 2026-12-23
+
+### Added
+- **GitHub Actions CI**: `.github/workflows/ci.yml` executing `pytest -v` and LOC/comment checks across Python 3.11 and 3.13.
+- **Database Migrations**: Alembic migration setup (`alembic.ini`, `alembic/env.py`, `0001_initial_schema`) supporting SQLite batch mode and PostgreSQL.
+- **Batch `.eml` Scanning**: `POST /api/v1/analysis/batch` endpoint and multi-file UI upload table supporting up to 10 `.eml` files with per-file fault isolation.
+- **Markdown & SIEM Alert Exporters**: Standalone defanged Markdown forensic reports (`/export/markdown`) and SIEM CEF/ECS alert payloads (`/export/siem`).
+- **Headless CLI Scanner**: `scripts/scan_eml.py` for offline terminal triage of `.eml` files and directories (`--json`, `--fail-on-high-risk`).
+
 ## [1.0.0] - 2026-12-23
 
 ### Added

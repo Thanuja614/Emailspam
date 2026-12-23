@@ -28,6 +28,9 @@ Interactive OpenAPI/Swagger documentation is served dynamically at `/docs` and `
 - `POST /api/v1/analysis/eml` (201 Created, Auth + CSRF required)
   - Multipart form field: `file` (`.eml`, <= 5 MB, validated against disguised binary signatures and MIME depth).
   - Returns full `EmailAnalysisDetailOut`.
+- `POST /api/v1/analysis/batch` (201 Created, Auth + CSRF required)
+  - Multipart form field: `files` (1 to 10 `.eml` files per batch). Validates and analyzes each file independently, isolating invalid uploads without failing valid items.
+  - Returns `BatchEmlAnalyzeResponse` with per-file statuses and risk counts.
 - `GET /api/v1/analysis/{analysis_uuid}` (200 OK, Auth required)
   - Returns complete persisted analysis for owner or administrator (`403` for other users, `404` if absent).
 
@@ -41,6 +44,8 @@ Interactive OpenAPI/Swagger documentation is served dynamically at `/docs` and `
 - `GET /api/v1/reports/{analysis_uuid}` (200 OK, Auth required) — Single detailed forensic report.
 - `GET /api/v1/reports/export/csv` (200 OK, Auth required) — Streams RFC 4180 CSV with formula-injection neutralization (`Content-Disposition: attachment`).
 - `GET /api/v1/reports/{analysis_uuid}/export/json` (200 OK, Auth required) — Downloads full JSON forensic evidence bundle.
+- `GET /api/v1/reports/{analysis_uuid}/export/markdown` (200 OK, Auth required) — Downloads standalone defanged Markdown incident report.
+- `GET /api/v1/reports/{analysis_uuid}/export/siem` (200 OK, Auth required) — Downloads SIEM alert JSON bundle including single-line CEF syslog output (`CEF:0|SentinelMail|...`).
 - `DELETE /api/v1/reports/{analysis_uuid}` (200 OK, Auth + CSRF required) — Deletes owned analysis and cascades child indicators.
 
 ### 6. Machine Learning Metrics (`/api/v1/ml`)
