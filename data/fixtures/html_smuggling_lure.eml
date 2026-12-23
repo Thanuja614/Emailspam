@@ -1,0 +1,31 @@
+From: "Shipping Notice" <dispatch@xm1-logistics-track.example>
+To: Operations <ops@corp.example.com>
+Subject: Waybill Document - Open Attached Viewer
+Date: Wed, 23 Dec 2026 09:20:00 +0000
+Message-ID: <smug-fixture-01@xm1-logistics-track.example>
+Authentication-Results: mx.corp.example.com; spf=softfail; dkim=none; dmarc=fail
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="==FIXTURE_SMUG_01=="
+
+--==FIXTURE_SMUG_01==
+Content-Type: text/html; charset="utf-8"
+
+<html>
+  <head><meta http-equiv="refresh" content="5;url=http://198.51.100.42/payload"></head>
+  <body>
+    <p>Open your parcel delivery receipt using the secure viewer below.</p>
+    <script>
+      // Harmless sanitized test pattern representing HTML smuggling syntax
+      const mockBlob = new Blob([atob("U2FmZS10ZXN0LWJ5dGVz")], { type: "application/octet-stream" });
+    </script>
+    <a href="http://3325256705/track">Download Waybill Receipt</a>
+  </body>
+</html>
+
+--==FIXTURE_SMUG_01==
+Content-Type: application/pdf; name="waybill_document.pdf"
+Content-Disposition: attachment; filename="waybill_document.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjcgCi9PcGVuQWN0aW9uIC9KYXZhU2NyaXB0IC9VUkkgaHR0cDovLzE5OC41MS4xMDAuNDIv
+--==FIXTURE_SMUG_01==--

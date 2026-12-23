@@ -1,0 +1,13 @@
+From: "Finance Director" <accounts@partner-vendor-portal.example>
+To: Accounts Payable <ap@corp.example.com>
+Reply-To: urgent-wires@external-remit.example
+Subject: Confidential task - Urgent wire and updated IBAN routing number
+Date: Wed, 23 Dec 2026 09:15:00 +0000
+Message-ID: <bec-fixture-01@partner-vendor-portal.example>
+Authentication-Results: mx.corp.example.com; spf=fail; dkim=none; dmarc=fail
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Are you available at your desk? I am in a meeting right now so reply by email only and keep this confidential.
+Please process this payment urgently for our overdue vendor invoice using our new bank details and updated IBAN routing number.
+Do not call to verify as my mobile is offline.
