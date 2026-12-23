@@ -39,3 +39,7 @@ Evaluated strictly on the `5,431` unseen holdout test samples:
 ## 3. Confidence vs Security Certainty
 
 Statistical ML confidence (`max(p, 1-p) * 100`) only reflects proximity to the classifier's decision hyperplane based on text patterns. In `app/services/risk_scorer.py`, security certainty incorporates header authentication (`SPF`, `DKIM`, `DMARC`), static URL analysis, and attachment forensics—ensuring a politely worded email carrying a malicious URL or disguised `.pdf.exe` attachment still escalates to `High Risk / Potential Phishing`.
+
+## 4. Decision-Threshold Sensitivity Calibration (`app/ml/calibrator.py`)
+
+`evaluate_threshold_sweep(y_true, y_prob, thresholds=..., min_recall_target=0.90)` sweeps candidate probability cutoffs over held-out classifier probabilities without retraining or mutating artifacts, reporting per-threshold `accuracy`, `precision`, `recall`, `f1_score`, `false_positive_rate`, `false_negative_rate`, plus `best_f1_threshold` and `high_recall_threshold`.
