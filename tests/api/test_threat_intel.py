@@ -85,6 +85,20 @@ def test_ioc_feed_stix_bundle_and_ownership_isolation(client) -> None:
     assert yara_resp.text.startswith("rule SentinelMail_EmailThreat_")
     assert "security_patch.pdf.exe" in yara_resp.text
 
+    sigma_resp = client.get(f"/api/v1/threat-intel/{analysis_uuid}/sigma")
+    assert sigma_resp.status_code == 200
+    assert ".sigma.yml" in sigma_resp.headers["content-disposition"]
+    assert "category: email_gateway" in sigma_resp.text
+
+    sarif_resp = client.get(f"/api/v1/threat-intel/{analysis_uuid}/sarif")
+    assert sarif_resp.status_code == 200
+    assert ".sarif.json" in sarif_resp.headers["content-disposition"]
+    assert sarif_resp.json()["version"] == "2.1.0"
+
+    chatops_resp = client.get(f"/api/v1/threat-intel/{analysis_uuid}/chatops")
+    assert chatops_resp.status_code == 200
+    assert len(chatops_resp.json()["blocks"]) == 3
+
     # Logout and register a second user; verify strict ownership boundary
     client.post("/api/v1/auth/logout", headers=owner_headers)
     create_and_login_user(client, username="other_analyst", email="other_analyst@example.com")
@@ -92,4 +106,7 @@ def test_ioc_feed_stix_bundle_and_ownership_isolation(client) -> None:
     assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/stix").status_code == 403
     assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/playbook").status_code == 403
     assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/yara").status_code == 403
+    assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/sigma").status_code == 403
+    assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/sarif").status_code == 403
+    assert client.get(f"/api/v1/threat-intel/{analysis_uuid}/chatops").status_code == 403
     assert client.get("/api/v1/threat-intel/nonexistent-uuid/iocs").status_code == 404
