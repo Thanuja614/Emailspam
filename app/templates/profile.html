@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold mb-1">Account Profile & Security Settings</h4>
+        <p class="text-muted-custom small mb-0">Manage your analyst display profile, rotate password, and review account activity.</p>
+    </div>
+    <span class="badge text-bg-secondary px-3 py-2">Role: {{ current_user.role|upper }}</span>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3"><i class="bi bi-person-gear me-2 text-info"></i>Profile Details</h6>
+            <form method="post" action="/profile/update">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="mb-3">
+                    <label class="form-label small text-muted-custom">Username</label>
+                    <input type="text" class="form-control" value="{{ current_user.username }}" disabled>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-muted-custom">Email</label>
+                    <input type="email" class="form-control" value="{{ current_user.email }}" disabled>
+                </div>
+                <div class="mb-3">
+                    <label for="full_name" class="form-label small text-muted-custom">Full Name</label>
+                    <input id="full_name" name="full_name" type="text" class="form-control" value="{{ current_user.full_name }}" minlength="2" maxlength="120" required>
+                </div>
+                <button type="submit" class="btn btn-info text-dark fw-semibold btn-sm px-4">Save Profile</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="soc-card p-4 h-100">
+            <h6 class="fw-semibold mb-3"><i class="bi bi-key me-2 text-info"></i>Change Password</h6>
+            <form method="post" action="/profile/password">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="mb-3">
+                    <label for="current_password" class="form-label small text-muted-custom">Current Password</label>
+                    <input id="current_password" name="current_password" type="password" class="form-control" required autocomplete="current-password">
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label for="new_password" class="form-label small text-muted-custom">New Password</label>
+                        <input id="new_password" name="new_password" type="password" class="form-control" minlength="8" maxlength="128" required autocomplete="new-password">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="confirm_new_password" class="form-label small text-muted-custom">Confirm New Password</label>
+                        <input id="confirm_new_password" name="confirm_new_password" type="password" class="form-control" minlength="8" maxlength="128" required autocomplete="new-password">
+                    </div>
+                </div>
+                <small class="text-muted-custom d-block mb-3">
+                    Rotating your password immediately refreshes your signed session token and logs an audit entry.
+                </small>
+                <button type="submit" class="btn btn-outline-info fw-semibold btn-sm px-4">Update Password</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="soc-card p-4">
+    <h6 class="fw-semibold mb-3">Recent Account Security Activity</h6>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Action</th>
+                    <th>IP Address</th>
+                    <th>Status</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in audit_logs %}
+                <tr>
+                    <td class="small text-muted-custom">{{ log.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+                    <td class="mono-code small">{{ log.action }}</td>
+                    <td class="mono-code small">{{ log.ip_address }}</td>
+                    <td><span class="badge {% if log.status == 'success' %}badge-risk-safe{% else %}badge-risk-high{% endif %}">{{ log.status }}</span></td>
+                    <td class="small">{{ log.details }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="text-muted-custom small">No audit entries recorded yet.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

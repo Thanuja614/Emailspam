@@ -20,6 +20,8 @@ Interactive OpenAPI/Swagger documentation is served dynamically at `/docs` and `
 - `POST /api/v1/auth/login` (200 OK) — Accepts `{ "identifier": "<username_or_email>", "password": "..." }`. Enforces brute-force lockout after 5 failures.
 - `POST /api/v1/auth/logout` (200 OK, CSRF required) — Clears session cookie and writes `LOGOUT` audit entry.
 - `GET /api/v1/auth/me` (200 OK, Auth required) — Returns current authenticated user DTO.
+- `PATCH /api/v1/auth/me` (200 OK, Auth + CSRF required) — Updates authenticated user `full_name` and logs `PROFILE_UPDATED`.
+- `POST /api/v1/auth/change-password` (200 OK, Auth + CSRF required) — Verifies current password, enforces strength and non-reuse policy, updates Argon2id hash, and rotates signed session & CSRF tokens.
 
 ### 3. Email Threat Analysis (`/api/v1/analysis`)
 - `POST /api/v1/analysis/text` (201 Created, Auth + CSRF required)
