@@ -22,3 +22,23 @@ class PaginatedHistoryResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class SenderDomainSummaryOut(BaseModel):
+    """Per-domain frequency and mean risk score within an analyst's digest window."""
+
+    sender_domain: str
+    email_count: int
+    avg_risk_score: float
+
+
+class ReportDigestResponse(BaseModel):
+    """Structured threat digest aggregating user-scoped risk, ML, domain, and category statistics."""
+
+    days: int
+    total_analyzed: int
+    average_risk_score: float
+    risk_breakdown: dict[str, int] = Field(default_factory=dict)
+    ml_breakdown: dict[str, int] = Field(default_factory=dict)
+    top_sender_domains: list[SenderDomainSummaryOut] = Field(default_factory=list)
+    top_threat_categories: dict[str, int] = Field(default_factory=dict)

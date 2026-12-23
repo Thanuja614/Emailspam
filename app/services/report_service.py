@@ -5,15 +5,21 @@ from __future__ import annotations
 import csv
 import io
 import math
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.exceptions import AuthorizationError, ResourceNotFoundError
-from app.models.analysis import EmailAnalysis
+from app.models.analysis import EmailAnalysis, ThreatSignal
 from app.models.user import User
 from app.schemas.analysis import EmailAnalysisDetailOut, EmailAnalysisSummaryOut
-from app.schemas.report import PaginatedHistoryResponse, ReportFilterParams
+from app.schemas.report import (
+    PaginatedHistoryResponse,
+    ReportDigestResponse,
+    ReportFilterParams,
+    SenderDomainSummaryOut,
+)
 from app.security.sanitizer import escape_like_wildcards, sanitize_csv_cell
 from app.services.analysis_orchestrator import analysis_orm_to_detail
 from app.services.auth_service import record_audit_event
@@ -339,3 +345,75 @@ class ReportService:
             details=f"Deleted analysis '{subject_preview}'.",
         )
         db.commit()
+
+    @staticmethod
+    def build_digest(
+        db: Session,
+        *,
+        user: User,
+        days: int = 30,
+    ) -> ReportDigestResponse:
+        """Aggregate user-scoped risk levels, top sender domains, and signal categories over N days."""
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        base_filters = [
+            EmailAnalysis.user_id == user.id,
+            EmailAnalysis.created_at >= cutoff,
+        ]
+
+        total = int(db.scalar(select(func.count(EmailAnalysis.id)).where(*base_filters)) or 0)
+        avg_val = db.scalar(select(func.avg(EmailAnalysis.composite_risk_score)).where(*base_filters))
+        avg_score = round(float(avg_val), 1) if avg_val is not None else 0.0
+
+        risk_rows = db.execute(
+            select(EmailAnalysis.risk_level, func.count(EmailAnalysis.id))
+            .where(*base_filters)
+            .group_by(EmailAnalysis.risk_level)
+        ).all()
+        risk_breakdown = {str(level): int(count) for level, count in risk_rows}
+
+        ml_rows = db.execute(
+            select(EmailAnalysis.ml_prediction, func.count(EmailAnalysis.id))
+            .where(*base_filters)
+            .group_by(EmailAnalysis.ml_prediction)
+        ).all()
+        ml_breakdown = {str(label): int(count) for label, count in ml_rows}
+
+        domain_rows = db.execute(
+            select(
+                EmailAnalysis.sender_domain,
+                func.count(EmailAnalysis.id).label("cnt"),
+                func.avg(EmailAnalysis.composite_risk_score).label("avg_score"),
+            )
+            .where(*base_filters, EmailAnalysis.sender_domain != "")
+            .group_by(EmailAnalysis.sender_domain)
+            .order_by(func.count(EmailAnalysis.id).desc(), func.avg(EmailAnalysis.composite_risk_score).desc())
+            .limit(10)
+        ).all()
+        top_domains = [
+            SenderDomainSummaryOut(
+                sender_domain=str(domain),
+                email_count=int(cnt),
+                avg_risk_score=round(float(avg_dom or 0.0), 1),
+            )
+            for domain, cnt, avg_dom in domain_rows
+        ]
+
+        category_rows = db.execute(
+            select(ThreatSignal.category, func.count(ThreatSignal.id))
+            .join(EmailAnalysis, ThreatSignal.analysis_id == EmailAnalysis.id)
+            .where(*base_filters)
+            .group_by(ThreatSignal.category)
+            .order_by(func.count(ThreatSignal.id).desc())
+            .limit(10)
+        ).all()
+        top_categories = {str(cat): int(cnt) for cat, cnt in category_rows}
+
+        return ReportDigestResponse(
+            days=days,
+            total_analyzed=total,
+            average_risk_score=avg_score,
+            risk_breakdown=risk_breakdown,
+            ml_breakdown=ml_breakdown,
+            top_sender_domains=top_domains,
+            top_threat_categories=top_categories,
+        )

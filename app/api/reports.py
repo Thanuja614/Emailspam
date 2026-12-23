@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import AuthContext, get_client_ip, get_current_auth, verify_api_csrf
 from app.database import get_db
 from app.schemas.analysis import EmailAnalysisDetailOut
-from app.schemas.report import PaginatedHistoryResponse, ReportFilterParams
+from app.schemas.report import PaginatedHistoryResponse, ReportDigestResponse, ReportFilterParams
 from app.services.auth_service import record_audit_event
 from app.services.report_service import ReportService
 from app.services.siem_formatter import format_siem_alert_bundle
@@ -75,6 +75,19 @@ def export_reports_csv(
             "X-Content-Type-Options": "nosniff",
         },
     )
+
+
+@router.get(
+    "/digest",
+    response_model=ReportDigestResponse,
+    summary="Summarize user-scoped threat trends, risk breakdown, and top sender domains",
+)
+def get_reports_digest(
+    days: int = Query(default=30, ge=1, le=365),
+    ctx: AuthContext = Depends(get_current_auth),
+    db: Session = Depends(get_db),
+) -> ReportDigestResponse:
+    return ReportService.build_digest(db, user=ctx.user, days=days)
 
 
 @router.get("/{analysis_uuid}", response_model=EmailAnalysisDetailOut, summary="Get single analysis report")
