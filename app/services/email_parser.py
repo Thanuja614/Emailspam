@@ -9,6 +9,7 @@ Security invariants:
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import math
 import re
 from collections import Counter
@@ -28,6 +29,17 @@ _DKIM_RE = re.compile(r"(?i)\bdkim=(pass|fail|neutral|none|policy|temperror|perm
 _DMARC_RE = re.compile(r"(?i)\bdmarc=(pass|fail|bestguesspass|none|temperror|permerror)\b")
 _RECEIVED_SPF_RE = re.compile(r"(?i)^\s*(pass|fail|softfail|neutral|none)\b")
 _LOOKS_LIKE_HEADER_RE = re.compile(r"^[A-Za-z0-9-]{2,32}:\s+\S", re.MULTILINE)
+_HOP_FROM_RE = re.compile(r"(?i)\bfrom\s+([^\s\(\);]+)")
+_HOP_BY_RE = re.compile(r"(?i)\bby\s+([^\s\(\);]+)")
+_HOP_WITH_RE = re.compile(r"(?i)\bwith\s+([A-Za-z0-9_-]+)")
+_IPV4_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_RFC1918_OR_LOCAL_NETS = (
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),
+)
 
 # Executable, script, and macro-capable container extensions flagged as elevated risk.
 HIGH_RISK_EXTENSIONS = {
@@ -39,6 +51,39 @@ MODERATE_RISK_EXTENSIONS = {
     ".html", ".htm", ".svg", ".docm", ".xlsm", ".pptm", ".zip", ".rar", ".7z", ".gz",
 }
 BENIGN_DOC_EXTENSIONS = {".pdf", ".docx", ".xlsx", ".pptx", ".txt", ".csv", ".png", ".jpg"}
+
+
+@dataclass(frozen=True)
+class ReceivedHop:
+    """Chronological SMTP relay hop parsed from a single Received header."""
+
+    hop_index: int
+    from_host: str
+    by_host: str
+    with_protocol: str
+    ip_addresses: list[str]
+    is_private_or_loopback: bool
+    timestamp_raw: str
+    raw_summary: str
+
+
+@dataclass(frozen=True)
+class HeaderForensicsResult:
+    """Focused header & SMTP relay analysis output for raw header triage."""
+
+    sender_name: str
+    sender_email: str
+    sender_domain: str
+    reply_to_email: str
+    return_path_email: str
+    subject: str
+    message_id: str
+    auth_spf: str
+    auth_dkim: str
+    auth_dmarc: str
+    reply_to_mismatch: bool
+    return_path_mismatch: bool
+    hops: list[ReceivedHop]
 
 
 @dataclass(frozen=True)
@@ -131,6 +176,48 @@ def _parse_auth_results(msg: EmailMessage) -> tuple[str, str, str]:
     dkim = dkim_match.group(1).lower() if dkim_match else "absent"
     dmarc = dmarc_match.group(1).lower() if dmarc_match else "absent"
     return spf, dkim, dmarc
+
+
+def parse_received_hops(msg: EmailMessage) -> list[ReceivedHop]:
+    """Parse Received headers in chronological origin-to-destination order."""
+    raw_headers = [str(val) for val in msg.get_all("Received", [])]
+    if not raw_headers:
+        return []
+
+    # Mail servers prepend new Received headers at the top, so reversing reconstructs transit order.
+    hops: list[ReceivedHop] = []
+    for idx, raw in enumerate(reversed(raw_headers), start=1):
+        compact = sanitize_plain_text(raw, max_length=400)
+        from_m = _HOP_FROM_RE.search(compact)
+        by_m = _HOP_BY_RE.search(compact)
+        with_m = _HOP_WITH_RE.search(compact)
+
+        ips: list[str] = []
+        has_private = False
+        for cand in _IPV4_RE.findall(compact):
+            try:
+                ip_obj = ipaddress.ip_address(cand)
+                if cand not in ips:
+                    ips.append(cand)
+                if ip_obj.is_loopback or any(ip_obj in net for net in _RFC1918_OR_LOCAL_NETS):
+                    has_private = True
+            except ValueError:
+                continue
+
+        ts_part = compact.rsplit(";", 1)[1].strip() if ";" in compact else ""
+        hops.append(
+            ReceivedHop(
+                hop_index=idx,
+                from_host=from_m.group(1) if from_m else "unknown",
+                by_host=by_m.group(1) if by_m else "unknown",
+                with_protocol=with_m.group(1).upper() if with_m else "SMTP",
+                ip_addresses=ips,
+                is_private_or_loopback=has_private,
+                timestamp_raw=ts_part[:80],
+                raw_summary=compact[:260],
+            )
+        )
+    return hops
 
 
 def _inspect_attachment_metadata(part: EmailMessage, raw_payload: bytes) -> ParsedAttachment:
@@ -301,6 +388,32 @@ class EmailParserService:
             source_type="pasted_text",
             source_filename=None,
             content_sha256=content_sha256,
+        )
+
+    def inspect_headers_only(self, raw_headers: str) -> HeaderForensicsResult:
+        """Inspect raw RFC 5322 email headers for sender alignment, auth status, and SMTP hops."""
+        msg = Parser(policy=policy.default).parsestr(raw_headers.strip())
+        sender_name, sender_email, sender_domain = _extract_address_parts(msg.get("From"))
+        _, reply_to_email, _ = _extract_address_parts(msg.get("Reply-To"))
+        _, return_path_email, _ = _extract_address_parts(msg.get("Return-Path"))
+        spf, dkim, dmarc = _parse_auth_results(msg)
+        reply_dom = reply_to_email.rsplit("@", 1)[1] if "@" in reply_to_email else ""
+        return_dom = return_path_email.rsplit("@", 1)[1] if "@" in return_path_email else ""
+
+        return HeaderForensicsResult(
+            sender_name=sender_name,
+            sender_email=sender_email,
+            sender_domain=sender_domain,
+            reply_to_email=reply_to_email,
+            return_path_email=return_path_email,
+            subject=sanitize_plain_text(msg.get("Subject"), max_length=500) or "(No Subject)",
+            message_id=sanitize_plain_text(msg.get("Message-ID"), max_length=250),
+            auth_spf=spf,
+            auth_dkim=dkim,
+            auth_dmarc=dmarc,
+            reply_to_mismatch=bool(sender_domain and reply_dom and sender_domain != reply_dom),
+            return_path_mismatch=bool(sender_domain and return_dom and sender_domain != return_dom),
+            hops=parse_received_hops(msg),
         )
 
     def _build_parsed_email(

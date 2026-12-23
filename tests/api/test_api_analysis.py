@@ -90,3 +90,27 @@ def test_batch_eml_upload_isolates_invalid_files_and_caps_count(client: TestClie
     cap_resp = client.post("/api/v1/analysis/batch", headers=headers, files=too_many)
     assert cap_resp.status_code == 400
 
+
+def test_header_forensics_endpoint(client: TestClient) -> None:
+    headers = create_and_login_user(client, username="hdr_user", email="hdr@example.com")
+    resp = client.post(
+        "/api/v1/analysis/headers",
+        headers=headers,
+        json={
+            "raw_headers": (
+                "From: alerts@bank-portal.example\n"
+                "Reply-To: drop@evil.example\n"
+                "Authentication-Results: mx.corp.example; spf=fail; dmarc=fail\n"
+                "Received: from mx2.evil.example (198.51.100.90) by mx.corp.example with ESMTPS; Wed, 23 Dec 2026 09:00:00 +0000\n"
+                "Received: from host.local (10.0.0.5) by mx2.evil.example with SMTP; Wed, 23 Dec 2026 08:59:45 +0000\n"
+            )
+        },
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["reply_to_mismatch"] is True
+    assert body["auth_dmarc"] == "fail"
+    assert len(body["hops"]) == 2
+    assert body["hops"][0]["is_private_or_loopback"] is True
+    assert body["hops"][1]["from_host"] == "mx2.evil.example"
+

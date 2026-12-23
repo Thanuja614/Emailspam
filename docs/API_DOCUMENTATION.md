@@ -31,6 +31,8 @@ Interactive OpenAPI/Swagger documentation is served dynamically at `/docs` and `
 - `POST /api/v1/analysis/batch` (201 Created, Auth + CSRF required)
   - Multipart form field: `files` (1 to 10 `.eml` files per batch). Validates and analyzes each file independently, isolating invalid uploads without failing valid items.
   - Returns `BatchEmlAnalyzeResponse` with per-file statuses and risk counts.
+- `POST /api/v1/analysis/headers` (200 OK, Auth + CSRF required)
+  - Body: `{ "raw_headers": "..." }`. Returns `HeaderForensicsResponse` containing chronological SMTP `Received` relay hops, private/loopback IP flags, alignment mismatches, and `SPF`/`DKIM`/`DMARC` status.
 - `GET /api/v1/analysis/{analysis_uuid}` (200 OK, Auth required)
   - Returns complete persisted analysis for owner or administrator (`403` for other users, `404` if absent).
 

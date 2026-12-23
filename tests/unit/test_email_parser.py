@@ -85,3 +85,29 @@ def test_shannon_entropy_bounds() -> None:
     assert compute_shannon_entropy(b"") == 0.0
     assert compute_shannon_entropy(b"AAAAAAAAAAAAAAAAAAAA") == 0.0
     assert compute_shannon_entropy(bytes(range(256))) == 8.0
+
+
+def test_chronological_received_hop_parsing_and_private_ip_flag() -> None:
+    parser = EmailParserService()
+    headers = (
+        'From: "Support" <help@spoof.example>\n'
+        "Reply-To: collector@other.example\n"
+        "Return-Path: <bounce@relay.example>\n"
+        "Authentication-Results: mx.corp.example; spf=fail; dkim=pass; dmarc=fail\n"
+        "Received: from edge.relay.example (198.51.100.25) by mx.corp.example with ESMTPS; Wed, 23 Dec 2026 08:00:00 +0000\n"
+        "Received: from internal.pc (127.0.0.1) by edge.relay.example with SMTP; Wed, 23 Dec 2026 07:59:50 +0000\n"
+    )
+    res = parser.inspect_headers_only(headers)
+    assert res.reply_to_mismatch is True
+    assert res.return_path_mismatch is True
+    assert res.auth_spf == "fail"
+    assert res.auth_dkim == "pass"
+    assert res.auth_dmarc == "fail"
+    assert len(res.hops) == 2
+    # Hop 1 must be the origin hop (reversed from header order).
+    assert res.hops[0].hop_index == 1
+    assert res.hops[0].from_host == "internal.pc"
+    assert res.hops[0].is_private_or_loopback is True
+    assert res.hops[1].hop_index == 2
+    assert res.hops[1].from_host == "edge.relay.example"
+    assert res.hops[1].is_private_or_loopback is False
